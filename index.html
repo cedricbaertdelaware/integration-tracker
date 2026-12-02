@@ -6690,7 +6690,7 @@ function renderSidePanel(){
         if(r.progressChanged) pushActivity(t, `progress auto-set to ${t.progress}%`);
       }));
       else if(kind === 'priority') openPopover(btn, prioOptions.map(s => ({label: s[0].toUpperCase()+s.slice(1), value:s, selected:s===(task.priority||'medium')})), v => mutateTask(task.id, t => { t.priority = v; pushActivity(t, `set priority to ${v}`); }));
-      else if(kind === 'type') openPopover(btn, typeOptions.map(s => ({label: fmtType(s), value:s, selected:s===(task.type||'task')})), v => mutateTask(task.id, t => { t.type = v; pushActivity(t, `changed type to ${fmtType(v)}`); }));
+      else if(kind === 'type') openPopover(btn, typeOptions.map(s => ({label: fmtType(s), value:s, selected:s===(task.type||'task')})), v => mutateTask(task.id, t => { t.type = v; pushActivity(t, `changed type to ${fmtType(v)}`); if(v === 'cutover' && !t.phase){ t.phase = 'deploy'; pushActivity(t, 'phase auto-set to Deploy (cutover)'); } }));
       else if(kind === 'assignee'){
         const people = state.users.filter(u => u.active !== false).map(u => ({label:u.name, value:u.name, selected:u.name===task.assignee, avatar:u.name}));
         people.unshift({label:'Unassigned', value:null, selected:!task.assignee});
@@ -7359,7 +7359,7 @@ function openNewTaskModal(prefilledWorkItemId, prefilledPhase){
           <div class="form-group"><label>Task<span class="req">*</span></label><select id="t-wi">
             ${workItems.map(w => `<option value="${w.id}" ${w.id===prefilledWorkItemId?'selected':''}>${escHtml(w.code)} — ${escHtml(w.title)}</option>`).join('')}
           </select></div>
-          <div class="form-group"><label>Type</label><select id="t-type">
+          <div class="form-group"><label>Type</label><select id="t-type" onchange="if(this.value==='cutover'){const p=document.getElementById('t-phase'); if(p && !p.value) p.value='deploy';}">
             ${['task','bug','cr','cutover'].map(t => `<option value="${t}">${fmtType(t)}</option>`).join('')}
           </select></div>
         </div>
@@ -11045,6 +11045,7 @@ function parseImportWorkbook(wb, ctx){
     if(pr === null) add('Subtasks', row, 'warning', `Priority "${text(rec.priority)}" is not Low, Medium or High. "${title}" gets Medium.`); else if(pr) s.priority = pr;
     const ty = pick(IMPORT_TYPE, text(rec.type), [['task', '', 'task']]);
     if(ty === null) add('Subtasks', row, 'warning', `Type "${text(rec.type)}" does not exist. "${title}" gets Standard.`); else if(ty) s.type = ty;
+    if(s.type === 'cutover' && !s.phase && ctx.phases.some(p => p.k === 'deploy')) s.phase = 'deploy';   // cutover starts in Deploy
     const as = findUser(text(rec.assignee));
     if(as === null) add('Subtasks', row, 'warning', `Assignee "${text(rec.assignee)}" is not a team member. "${title}" is imported unassigned.`); else if(as) s.assignee = as;
     s.isMilestone = /^(yes|y|ja|j|true|x|1)$/i.test(text(rec.milestone));
