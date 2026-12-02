@@ -3916,6 +3916,23 @@ label{font:600 13px var(--sans);letter-spacing:0;text-transform:none;color:var(-
 .db-fig small{font-size:12.5px;color:var(--text-dim);}
 .db-fig.is-muted b{font-size:17px;color:var(--text-muted);}
 
+.bd-chip{display:inline-flex;align-items:center;gap:8px;height:26px;padding:0 11px;border-radius:999px;background:var(--chip-bg);color:var(--text);font-size:12.5px;white-space:nowrap;flex-shrink:0;}
+.bd-chip b{font-weight:600;}
+.bd-cr{color:#8A5A00;font-weight:600;}
+[data-theme="dark"] .bd-cr{color:var(--warn);}
+.bd-chip.is-cr{background:var(--info-soft);color:var(--info);font-weight:600;height:22px;padding:0 9px;font-size:12px;}
+.bd-table{width:100%;border-collapse:collapse;margin:-4px 0 14px;font-size:13.5px;}
+.bd-table th{text-align:right;font-weight:600;color:var(--text-muted);font-size:12.5px;padding:4px 8px;}
+.bd-table th:first-child,.bd-table td:first-child{text-align:left;}
+.bd-table td{padding:6px 8px;border-top:1px solid var(--border);text-align:right;font-variant-numeric:tabular-nums;}
+.bd-table tr.is-cr td{color:var(--text-muted);}
+.bd-table tr.is-total td{font-weight:700;border-top:1.5px solid var(--text);}
+.sp-budget{display:flex;align-items:center;gap:8px;flex-wrap:wrap;}
+.sp-budget input{width:86px;}
+.sp-budget span{font-size:13px;color:var(--text-muted);}
+.sp-budget-note{flex-basis:100%;font-size:12.5px;color:var(--text-muted);}
+.db-note{font-size:12.5px;color:var(--text-dim);margin-left:auto;}
+
 </style>
 </head>
 <body data-theme="light">
@@ -6062,6 +6079,7 @@ function renderGroupHeader(wi, wTasks, subs, isOpen, gid){
       ${tags}
       <span class="gh-title${_wiOverdue?' wi-overdue':''}">${escHtml(wi.title||'Untitled')}${_wiOverdue?' <span title="Bevat verlopen taken" style="font-size:11px;margin-left:4px">⚠</span>':''}</span>
       ${statusChip}
+      ${taskBudgetChip(wi)}
       <div class="gh-progress"><div class="gh-bar"><div class="gh-bar-fill" style="width:${pct}%"></div></div><span>${doneCount} / ${wTasks.length}</span></div>
       <div class="gh-actions">
         <button title="Edit" data-edit-wi="${wi.id}">${ICONS.edit}</button>
@@ -6161,7 +6179,7 @@ function renderTaskRow(t, workItems, subs){
     <span class="tc-toggle ${subs.length?(subOpen?'open':''):'empty'}" data-toggle-subs="${t.id}">▸</span>
     <div class="tc-title">
       <div class="tc-title-main">${escHtml(t.title||'Untitled')}</div>
-      <div class="tc-title-sub">${type === 'task' ? '' : typeChip(type)}${t.phase?phaseChip(t.phase):''}${subCount}${attCount(t)}${taskLinkIndicator(t)}</div>
+      <div class="tc-title-sub">${type === 'task' ? '' : typeChip(type)}${crBudgetChip(t)}${t.phase?phaseChip(t.phase):''}${subCount}${attCount(t)}${taskLinkIndicator(t)}</div>
     </div>
     ${stChipHtml}
     <button class="tc-assignee as-btn" data-pop-assignee="${t.id}" title="Click to change assignee">${t.assignee?avatarEl(t.assignee, 22)+`<span class="tc-assignee-name">${escHtml(t.assignee)}</span>`:'<span style="color:var(--text-dim);font-size:12px">— assign</span>'}</button>
@@ -6597,6 +6615,13 @@ function renderSidePanel(){
           <span style="color:var(--text-muted);font-size:12px">% complete${task.progress == null ? ' · <em style="color:var(--text-dim)">auto from status</em>' : ''}</span>
         </div>
 
+        ${task.type === 'cr' ? `<span class="sp-prop-key">CR budget</span>
+        <div class="sp-prop-val sp-budget">
+          <input id="sp-bdays" inputmode="decimal" placeholder="days" value="${escHtml(numToInput(task.budget && task.budget.days))}" ${canWrite?'':'disabled'} onchange="saveSubBudget(${task.id})"/><span>days</span>
+          <input id="sp-beuro" inputmode="decimal" placeholder="euro" value="${escHtml(numToInput(task.budget && task.budget.euro))}" ${canWrite?'':'disabled'} onchange="saveSubBudget(${task.id})"/><span>€</span>
+          <div class="sp-budget-note">Added to the budget of the task</div>
+        </div>` : ''}
+
         <span class="sp-prop-key">Milestone</span>
         <div class="sp-prop-val">
           <label style="display:inline-flex;align-items:center;gap:6px;font-size:13px;cursor:${canWrite?'pointer':'default'}">
@@ -6868,6 +6893,14 @@ function renderSidePanel(){
   if(cmtInput) attachMentionAutocomplete(cmtInput);
 }
 
+function saveSubBudget(id){
+  const bud = readBudgetFields('sp'); if(!bud.ok) return;
+  mutateTask(id, t => {
+    t.budget = bud.budget;
+    pushActivity(t, bud.budget ? `set CR budget to ${budgetText(bud.budget.days || 0, bud.budget.euro || 0, bud.budget.days != null, bud.budget.euro != null)}` : 'removed CR budget');
+  });
+  renderAll();
+}
 function renderSubItem(s){
   const done = s.status === 'done';
   return `<div class="sub-item ${done?'done':''}" data-sid="${s.id}">
@@ -7374,6 +7407,8 @@ function openWorkItemModal(opts){
             ${state.users.filter(u=>u.active!==false).map(u => `<option ${u.name===wi.owner?'selected':''}>${escHtml(u.name)}</option>`).join('')}
           </select></div>
         </div>
+        ${budgetFields(wi.budget, 'wi', 'Budget')}
+        ${editing ? budgetBreakdownHtml(wi) : ''}
         <div class="form-row">
           <div class="form-group"><label>Description</label><textarea id="wi-desc" rows="3">${escHtml(wi.description||'')}</textarea></div>
         </div>
@@ -7421,6 +7456,7 @@ function generateWorkItemCode(){
 function saveWorkItem(editId){
   const title = document.getElementById('wi-title').value.trim();
   if(!title){ toast('Title is required', 'error'); return; }
+  const bud = readBudgetFields('wi'); if(!bud.ok) return;
   const data = {
     projectId: state.activeProject, title,
     priority: document.getElementById('wi-priority').value,
@@ -7429,6 +7465,7 @@ function saveWorkItem(editId){
     source: document.getElementById('wi-source').value.trim(),
     target: document.getElementById('wi-target').value.trim(),
     tags: document.getElementById('wi-tags').value.split(',').map(s=>s.trim()).filter(Boolean),
+    budget: bud.budget,
   };
   if(editId){
     const wi = state.workItems.find(w => w.id === editId);
@@ -7483,7 +7520,7 @@ function openNewTaskModal(prefilledWorkItemId, prefilledPhase){
           <div class="form-group"><label>Task<span class="req">*</span></label><select id="t-wi">
             ${workItems.map(w => `<option value="${w.id}" ${w.id===prefilledWorkItemId?'selected':''}>${escHtml(w.code)} — ${escHtml(w.title)}</option>`).join('')}
           </select></div>
-          <div class="form-group"><label>Type</label><select id="t-type" onchange="if(this.value==='cutover'){const p=document.getElementById('t-phase'); if(p && !p.value) p.value='deploy';}">
+          <div class="form-group"><label>Type</label><select id="t-type" onchange="if(this.value==='cutover'){const p=document.getElementById('t-phase'); if(p && !p.value) p.value='deploy';} const br=document.getElementById('t-budget-row'); if(br) br.style.display = this.value==='cr' ? '' : 'none';">
             ${['task','bug','cr','cutover'].map(t => `<option value="${t}">${fmtType(t)}</option>`).join('')}
           </select></div>
         </div>
@@ -7506,6 +7543,7 @@ function openNewTaskModal(prefilledWorkItemId, prefilledPhase){
             <option value="low">Low</option><option value="medium" selected>Medium</option><option value="high">High</option>
           </select></div>
         </div>
+        <div id="t-budget-row" style="display:none">${budgetFields(null, 't', 'CR budget')}<div class="sp-budget-note" style="margin:-6px 0 10px">Added to the budget of the task</div></div>
         <div class="form-row">
           <div class="form-group">
             <label>SAP Activate phase</label>
@@ -7611,6 +7649,8 @@ function saveNewTask(){
   }
   const reqVal = document.getElementById('t-requisite')?.value;
   const requisiteTaskId = reqVal ? Number(reqVal) : null;
+  let crBudget = null;
+  if(document.getElementById('t-type').value === 'cr'){ const bud = readBudgetFields('t'); if(!bud.ok) return; crBudget = bud.budget; }
   const t = {
     id: uid(), projectId: state.activeProject, workItemId: wiId, parentTaskId: null,
     code: 'TSK-'+String(uid()).slice(-4), title, type: document.getElementById('t-type').value,
@@ -7622,6 +7662,7 @@ function saveNewTask(){
     phase: document.getElementById('t-phase').value || null,
     requisiteTaskId,
     description: document.getElementById('t-desc').value.trim(),
+    ...(crBudget ? { budget: crBudget } : {}),
     comments: [], activity: [{id:uid(), by:currentUser.name, text:'created subtask', at:new Date().toISOString()}],
     createdAt: new Date().toISOString(), createdBy: currentUser.name,
   };
@@ -10530,7 +10571,8 @@ function buildExportWorkbook(ExcelJS, ctx){
     const legacy = ['protocol', 'direction', 'dif'].filter(k => tasks.some(t => t[k]));
     const legacyLabel = { protocol: 'Protocol', direction: 'Direction', dif: 'dIF template' };
     const cols = [['Code', 13], ['Task', 36], ['Source system', 20], ['Target system', 20], ['Tags', 20], ['Priority', 10], ['Owner', 18],
-      ['Subtasks', 10], ['Todo', 8], ['Done', 8], ['% done', 9], ['Status', 13], ['Description', 54], ['Created on', 12], ['Created by', 18]]
+      ['Subtasks', 10], ['Todo', 8], ['Done', 8], ['% done', 9], ['Status', 13], ['Description', 54], ['Created on', 12], ['Created by', 18],
+      ['Budget days', 12], ['Budget euro', 14], ['CR days', 10], ['CR euro', 13], ['Total days', 11], ['Total euro', 14]]
       .concat(legacy.map(k => [legacyLabel[k], 14]));
     cols.forEach((c, i) => ws.getColumn(i + 1).width = c[1]);
     ws.views = [{ state: 'frozen', xSplit: 2, ySplit: HEAD, showGridLines: false }];
@@ -10558,6 +10600,17 @@ function buildExportWorkbook(ExcelJS, ctx){
         { formula: `IF(H${r}=0,0,J${r}/H${r})`, result: mine.length ? nDone / mine.length : 0 },
         { formula: `IF(H${r}=0,"No subtasks",IF(J${r}=H${r},"Done",IF(I${r}=H${r},"Todo","In progress")))`, result: status },
         t.description || '', stampOf(t.createdAt), t.createdBy || '',
+        ...(() => {
+          // budget of the task itself, plus the budgets of its CR subtasks (shown apart so the CR share is visible)
+          const bd = t.budget && t.budget.days != null ? t.budget.days : null, be = t.budget && t.budget.euro != null ? t.budget.euro : null;
+          const crs = ctx.subtasks.filter(x => x.workItemId === t.id && x.type === 'cr' && x.budget);
+          const sum = k => { const v = crs.map(x => x.budget[k]).filter(x => x != null); return v.length ? v.reduce((a, b) => a + b, 0) : null; };
+          const cd = sum('days'), ce = sum('euro');
+          const tot = (a, b) => (a == null && b == null) ? null : (a || 0) + (b || 0);
+          return [bd, be, cd, ce,
+            { formula: `IF(AND(P${r}="",R${r}=""),"",N(P${r})+N(R${r}))`, result: tot(bd, cd) == null ? '' : tot(bd, cd) },
+            { formula: `IF(AND(Q${r}="",S${r}=""),"",N(Q${r})+N(S${r}))`, result: tot(be, ce) == null ? '' : tot(be, ce) }];
+        })(),
       ].concat(legacy.map(k => t[k] || ''));
       vals.forEach((v, ci) => {
         const c = row.getCell(ci + 1);
@@ -10566,8 +10619,9 @@ function buildExportWorkbook(ExcelJS, ctx){
         bodyCell(c, {
           wrap: name === 'Task' || name === 'Description' || name === 'Tags',
           font: name === 'Task' ? { bold: true } : {},
-          align: ['Subtasks', 'Todo', 'Done', '% done'].includes(name) ? { horizontal: 'right' } : name === 'Status' ? { horizontal: 'center' } : {},
-          fmt: name === '% done' ? '0%' : name === 'Created on' ? DATE : undefined,
+          align: ['Subtasks', 'Todo', 'Done', '% done', 'Budget days', 'Budget euro', 'CR days', 'CR euro', 'Total days', 'Total euro'].includes(name) ? { horizontal: 'right' } : name === 'Status' ? { horizontal: 'center' } : {},
+          fmt: name === '% done' ? '0%' : name === 'Created on' ? DATE : /days$/.test(name) ? '0.##' : /euro$/.test(name) ? '"€" #,##0.00' : undefined,
+          ...( ['CR days', 'CR euro'].includes(name) ? { font: { italic: true, color: { argb: 'FF8A5A00' } } } : {} ),
         });
       });
     });
@@ -11933,7 +11987,6 @@ function openNewProjectModal(){
         <div class="form-row">
           <div class="form-group"><label>Description</label><input id="np-desc" placeholder="S/4HANA Cloud implementation"/></div>
         </div>
-        ${budgetFields(null, 'np')}
         <div class="form-row cols-2">
           <div class="form-group"><label>Landscape</label><select id="np-landscape"><option>S/4HANA Public Cloud</option><option>S/4HANA Private Cloud</option><option>S/4HANA On-Premise</option><option>ECC On-Premise</option></select></div>
           <div class="form-group"><label>Phase</label><select id="np-phase"><option>Discovery</option><option>Design</option><option>Build</option><option>Test</option><option>Go-Live</option></select></div>
@@ -11985,36 +12038,81 @@ function parseBudgetNumber(raw){
   let s = String(raw == null ? '' : raw).trim().replace(/[€\s]/g, '');
   if(!s) return null;
   if(s.includes(',') && s.includes('.')) s = s.lastIndexOf(',') > s.lastIndexOf('.') ? s.replace(/\./g, '').replace(',', '.') : s.replace(/,/g, '');
+  else if(/^\d{1,3}(\.\d{3})+$/.test(s)) s = s.replace(/\./g, '');      // 16.000 = sixteen thousand (Belgian style)
   else s = s.replace(',', '.');
   const v = parseFloat(s);
   return isFinite(v) && v >= 0 ? Math.round(v * 100) / 100 : NaN;
 }
 function fmtBudgetDays(n){ return (Math.round(n * 100) / 100).toLocaleString('nl-BE', { maximumFractionDigits: 2 }); }
 function fmtEuro(n, decimals){ return new Intl.NumberFormat('nl-BE', { style: 'currency', currency: 'EUR', minimumFractionDigits: decimals ? 2 : 0, maximumFractionDigits: decimals ? 2 : 0 }).format(n); }
-function budgetFields(b, idp){
+function numToInput(v){ return v != null ? String(v).replace('.', ',') : ''; }
+function budgetFields(b, idp, label){
   b = b || {};
   return `<div class="form-row cols-2">
-    <div class="form-group"><label>Budget in days <span style="font-weight:500;color:var(--text-dim)">(1 day = ${BUDGET_HOURS_PER_DAY} h)</span></label><input id="${idp}-bdays" inputmode="decimal" placeholder="e.g. 120" value="${b.days != null ? escHtml(String(b.days).replace('.', ',')) : ''}"/></div>
-    <div class="form-group"><label>Budget in euro</label><input id="${idp}-beuro" inputmode="decimal" placeholder="e.g. 96000" value="${b.euro != null ? escHtml(String(b.euro).replace('.', ',')) : ''}"/></div>
+    <div class="form-group"><label>${label || 'Budget'} in days <span style="font-weight:500;color:var(--text-dim)">(1 day = ${BUDGET_HOURS_PER_DAY} h)</span></label><input id="${idp}-bdays" inputmode="decimal" placeholder="e.g. 20" value="${escHtml(numToInput(b.days))}"/></div>
+    <div class="form-group"><label>${label || 'Budget'} in euro</label><input id="${idp}-beuro" inputmode="decimal" placeholder="e.g. 16000" value="${escHtml(numToInput(b.euro))}"/></div>
   </div>`;
 }
-// Reads the two budget inputs; returns {ok, budget} (budget is null when both are empty)
+// Reads the two budget inputs; ok:false (with a toast) when something is not a number. budget is null when both are empty.
 function readBudgetFields(idp){
   const d = parseBudgetNumber(document.getElementById(idp + '-bdays').value);
   const e = parseBudgetNumber(document.getElementById(idp + '-beuro').value);
   if(Number.isNaN(d) || Number.isNaN(e)){ toast('Budget must be a positive number', 'error'); return { ok: false }; }
   return { ok: true, budget: (d == null && e == null) ? null : { days: d, euro: e } };
 }
+// Budget of a task: its own budget + the budgets of its CR subtasks (kept apart so the CR share stays visible)
+function taskBudget(wi){
+  const base = wi && wi.budget ? wi.budget : {};
+  const crs = state.tasks.filter(t => t.workItemId === wi.id && t.type === 'cr' && t.budget && (t.budget.days != null || t.budget.euro != null));
+  const sum = k => crs.reduce((a, t) => a + (t.budget[k] || 0), 0);
+  const has = k => (base[k] != null) || crs.some(t => t.budget[k] != null);
+  const r = { baseDays: base.days, baseEuro: base.euro, crs, crDays: sum('days'), crEuro: sum('euro'), hasDays: has('days'), hasEuro: has('euro') };
+  r.totalDays = (base.days || 0) + r.crDays; r.totalEuro = (base.euro || 0) + r.crEuro;
+  r.hasAny = r.hasDays || r.hasEuro;
+  return r;
+}
+function budgetText(days, euro, hasDays, hasEuro){
+  const p = [];
+  if(hasDays) p.push(`${fmtBudgetDays(days)} d`);
+  if(hasEuro) p.push(fmtEuro(euro, euro % 1 !== 0));
+  return p.join(' · ');
+}
+// chip in the task header of the list: total, with the CR part spelled out
+function taskBudgetChip(wi){
+  const b = taskBudget(wi);
+  if(!b.hasAny) return '';
+  const crPart = b.crs.length ? `<span class="bd-cr">incl. ${budgetText(b.crDays, b.crEuro, b.crs.some(c => c.budget.days != null), b.crs.some(c => c.budget.euro != null))} from ${b.crs.length} CR${b.crs.length === 1 ? '' : 's'}</span>` : '';
+  const tip = [`Task budget: ${budgetText(b.baseDays || 0, b.baseEuro || 0, true, true)}`].concat(b.crs.map(c => `CR ${c.title}: ${budgetText(c.budget.days || 0, c.budget.euro || 0, c.budget.days != null, c.budget.euro != null)}`)).join('\n');
+  return `<span class="bd-chip" title="${escHtml(tip)}"><b>${budgetText(b.totalDays, b.totalEuro, b.hasDays, b.hasEuro)}</b>${crPart}</span>`;
+}
+// small chip on a CR subtask row
+function crBudgetChip(t){
+  if(t.type !== 'cr' || !t.budget || (t.budget.days == null && t.budget.euro == null)) return '';
+  return `<span class="bd-chip is-cr" title="This CR budget is added to the task budget">+ ${budgetText(t.budget.days || 0, t.budget.euro || 0, t.budget.days != null, t.budget.euro != null)}</span>`;
+}
+// breakdown shown in the task form
+function budgetBreakdownHtml(wi){
+  const b = taskBudget(wi);
+  if(!b.crs.length) return '';
+  const row = (label, days, euro, hd, he, cls) => `<tr class="${cls || ''}"><td>${label}</td><td>${hd ? fmtBudgetDays(days) + ' d' : '–'}</td><td>${he ? fmtEuro(euro, euro % 1 !== 0) : '–'}</td></tr>`;
+  return `<table class="bd-table"><thead><tr><th></th><th>Days</th><th>Euro</th></tr></thead><tbody>
+    ${row('Task budget', b.baseDays || 0, b.baseEuro || 0, b.baseDays != null, b.baseEuro != null)}
+    ${b.crs.map(c => row('<span class="chip chip-type t-cr">CR</span> ' + escHtml(c.title || 'Untitled'), c.budget.days || 0, c.budget.euro || 0, c.budget.days != null, c.budget.euro != null, 'is-cr')).join('')}
+    ${row('Total', b.totalDays, b.totalEuro, b.hasDays, b.hasEuro, 'is-total')}
+  </tbody></table>`;
+}
+// project total on the dashboard (read-only; budgets are set per task)
 function budgetStripHtml(proj){
-  const b = proj && proj.budget;
-  const isAdmin = currentUser && currentUser.role === 'admin';
-  const has = b && (b.days != null || b.euro != null);
-  if(!has) return isAdmin ? `<div class="dash-budget is-empty"><span class="dash-links-label">Budget</span><button class="ql-add" onclick="openEditProjectModal(${proj.id})">${ICONS.plus}<span>Add budget</span></button></div>` : '';
+  const wis = state.workItems.filter(w => w.projectId === proj.id).map(taskBudget).filter(b => b.hasAny);
+  if(!wis.length) return '';
+  const sum = k => wis.reduce((a, b) => a + b[k], 0);
+  const hasDays = wis.some(b => b.hasDays), hasEuro = wis.some(b => b.hasEuro);
+  const crDays = sum('crDays'), crEuro = sum('crEuro');
   const parts = [];
-  if(b.days != null) parts.push(`<div class="db-fig"><b>${fmtBudgetDays(b.days)}</b><span>days</span><small>${fmtBudgetDays(b.days * BUDGET_HOURS_PER_DAY)} h</small></div>`);
-  if(b.euro != null) parts.push(`<div class="db-fig"><b>${fmtEuro(b.euro, b.euro % 1 !== 0)}</b><span>available</span></div>`);
-  if(b.days > 0 && b.euro != null) parts.push(`<div class="db-fig is-muted"><b>${fmtEuro(b.euro / b.days, false)}</b><span>per day on average</span></div>`);
-  return `<div class="dash-budget"><span class="dash-links-label">Budget</span>${parts.join('')}${isAdmin ? `<button class="ql-add" onclick="openEditProjectModal(${proj.id})" title="Change the budget"><span>Edit</span></button>` : ''}</div>`;
+  if(hasDays) parts.push(`<div class="db-fig"><b>${fmtBudgetDays(sum('totalDays'))}</b><span>days</span><small>${fmtBudgetDays(sum('totalDays') * BUDGET_HOURS_PER_DAY)} h</small></div>`);
+  if(hasEuro) parts.push(`<div class="db-fig"><b>${fmtEuro(sum('totalEuro'), sum('totalEuro') % 1 !== 0)}</b><span>available</span></div>`);
+  if(crDays || crEuro) parts.push(`<div class="db-fig is-muted"><b>${budgetText(crDays, crEuro, crDays > 0, crEuro > 0)}</b><span>of which from CRs</span></div>`);
+  return `<div class="dash-budget"><span class="dash-links-label">Budget</span>${parts.join('')}<span class="db-note">all tasks together</span></div>`;
 }
 function openEditProjectModal(id){
   if(currentUser.role !== 'admin') return;
@@ -12033,7 +12131,6 @@ function openEditProjectModal(id){
         <div class="form-row">
           <div class="form-group"><label>Description</label><input id="ep-desc" value="${escHtml(proj.desc||'')}"/></div>
         </div>
-        ${budgetFields(proj.budget, 'ep')}
         <div class="form-group" style="margin-bottom:12px">
           <label>Color</label>
           <div class="color-options" id="ep-colors">
@@ -12071,9 +12168,7 @@ function saveEditProject(id){
   if(!name){ toast('Name is required', 'error'); return; }
   const proj = state.projects.find(p => p.id === id);
   if(!proj) return;
-  const bud = readBudgetFields('ep'); if(!bud.ok) return;
   const o = document.getElementById('editProjectOverlay');
-  proj.budget = bud.budget;
   proj.name = name;
   proj.code = (document.getElementById('ep-code').value.trim() || name.substring(0,3)).toUpperCase();
   proj.desc = document.getElementById('ep-desc').value.trim();
@@ -12110,10 +12205,8 @@ function confirmDeleteProject(id){
 function saveNewProject(){
   const name = document.getElementById('np-name').value.trim();
   if(!name){ toast('Customer name required', 'error'); return; }
-  const bud = readBudgetFields('np'); if(!bud.ok) return;
   const o = document.getElementById('newProjectOverlay');
   const p = {
-    budget: bud.budget,
     id: uid(),
     name,
     code: (document.getElementById('np-code').value.trim() || name.substring(0,3)).toUpperCase(),
