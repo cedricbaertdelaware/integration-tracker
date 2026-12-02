@@ -2,7 +2,12 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="theme-color" content="#0B7F73">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="PMT">
 <title>Project Management Tool</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -3933,6 +3938,198 @@ label{font:600 13px var(--sans);letter-spacing:0;text-transform:none;color:var(-
 .sp-budget-note{flex-basis:100%;font-size:12.5px;color:var(--text-muted);}
 .db-note{font-size:12.5px;color:var(--text-dim);margin-left:auto;}
 
+/* ════════════════════════════════════════════════════════════════════
+   PHONE  (≤ 720 px) — same style, built for thumbs
+   ════════════════════════════════════════════════════════════════════ */
+.vt-filters{display:contents;}
+.m-tabbar,.m-fab,.m-sheet{display:none;}
+@media only screen and (max-width:720px){
+  html,body{overscroll-behavior-y:none;-webkit-text-size-adjust:100%;}
+  *{-webkit-tap-highlight-color:transparent;}
+  button,a,.chip-filter,.pill-btn,select,label{touch-action:manipulation;}
+  /* 16 px inputs: iOS Safari zooms the page into anything smaller */
+  input,select,textarea{font-size:16px !important;}
+  input:not([type="checkbox"]):not([type="radio"]):not([type="file"]),select{min-height:46px;}
+
+  /* ── page frame ── */
+  .main{min-height:100dvh;}
+  .content{padding:4px 14px calc(104px + env(safe-area-inset-bottom)) !important;}
+  .mobile-menu-btn{display:none !important;}
+  .topbar{
+    display:grid !important;grid-template-columns:minmax(0,1fr) auto;gap:8px 10px;align-items:center;
+    padding:calc(env(safe-area-inset-top) + 12px) 14px 8px !important;flex-wrap:nowrap;
+  }
+  .topbar-left{grid-column:1;grid-row:1;min-width:0;}
+  .notif-bell{grid-column:2;grid-row:1;width:46px;height:46px;}
+  .topbar-right{grid-column:1 / -1;grid-row:2;display:flex;flex-wrap:wrap;gap:8px;margin:0;}
+  .topbar-right:empty,.topbar-right:has([data-export-btn]){display:none !important;}
+  .topbar-viewswitcher{grid-column:1 / -1;grid-row:3;margin:0;width:100%;}
+  .topbar-viewswitcher:empty{display:none;}
+  .topbar-viewswitcher > .btn{width:100%;min-height:46px;}
+  .topbar-breadcrumb .bc-sep,.topbar-breadcrumb .bc-view{display:none;}
+  .topbar-breadcrumb{font-size:13px;}
+  .greeting{font-size:32px;line-height:1.05;letter-spacing:-.025em;margin-top:2px;}
+  .greeting-sub{font-size:13.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:4px;}
+  .topbar .btn{min-height:44px;}
+
+  /* Gantt / List / Board / Timeline switcher as a full-width segmented control */
+  .topbar-viewswitcher .view-switcher{display:grid !important;grid-template-columns:repeat(4, 1fr);gap:3px;width:100%;padding:4px;border-radius:18px;}
+  .topbar-viewswitcher .vs-btn{min-height:42px;justify-content:center;gap:6px;padding:0 6px;border-radius:14px;font-size:13px;}
+  .topbar-viewswitcher .vs-btn span{display:inline !important;}
+  .topbar-viewswitcher .vs-btn svg{width:15px;height:15px;}
+
+  /* ── bottom tab bar ── */
+  .m-tabbar{
+    display:flex;position:fixed;left:10px;right:10px;bottom:calc(10px + env(safe-area-inset-bottom));z-index:40;
+    height:64px;padding:6px;gap:2px;border-radius:28px;
+    background:var(--glass);-webkit-backdrop-filter:blur(22px) saturate(1.4);backdrop-filter:blur(22px) saturate(1.4);
+    border:1px solid var(--glass-edge);box-shadow:0 18px 34px -16px rgba(20,24,30,.55);
+  }
+  .m-tab{
+    flex:1;min-width:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;
+    border:0;background:none;color:var(--text-muted);font:600 10.5px var(--sans);border-radius:22px;cursor:pointer;padding:0;
+  }
+  .m-tab svg{flex-shrink:0;}
+  .m-tab.active{background:var(--ink);color:var(--on-ink);}
+  .m-fab{
+    display:inline-flex;align-items:center;justify-content:center;position:fixed;right:18px;bottom:calc(88px + env(safe-area-inset-bottom));z-index:41;
+    width:58px;height:58px;border-radius:50%;border:0;color:#fff;cursor:pointer;padding:0;
+    background:linear-gradient(135deg, var(--brand), var(--brand-2));box-shadow:0 18px 30px -12px color-mix(in srgb, var(--brand-2) 80%, #000);
+  }
+  .m-fab:active{transform:scale(.94);}
+  body:has(.side-panel) .m-tabbar,body:has(.side-panel) .m-fab,
+  body:has(.modal-overlay.visible) .m-tabbar,body:has(.modal-overlay.visible) .m-fab{display:none;}
+  .m-sheet{display:block;position:fixed;inset:0;z-index:420;pointer-events:none;}
+  .m-sheet-backdrop{position:absolute;inset:0;background:rgba(15,18,15,.4);opacity:0;transition:opacity .2s;}
+  .m-sheet-panel{
+    position:absolute;left:10px;right:10px;bottom:calc(10px + env(safe-area-inset-bottom));padding:10px 10px 12px;border-radius:30px;
+    background:var(--surface);box-shadow:0 30px 60px -20px rgba(0,0,0,.5);transform:translateY(110%);transition:transform .26s cubic-bezier(.22,1,.36,1);
+  }
+  .m-sheet.open{pointer-events:auto;}
+  .m-sheet.open .m-sheet-backdrop{opacity:1;}
+  .m-sheet.open .m-sheet-panel{transform:none;}
+  .m-sheet-grip{width:40px;height:5px;border-radius:3px;background:var(--border-strong);margin:2px auto 8px;}
+  .m-sheet-item{display:flex;align-items:center;gap:14px;width:100%;min-height:64px;padding:8px 10px;border:0;background:none;border-radius:20px;text-align:left;cursor:pointer;color:var(--text);font-family:var(--sans);}
+  .m-sheet-item:active{background:var(--track);}
+  .m-sheet-item b{display:block;font-size:16px;font-weight:600;}
+  .m-sheet-item small{display:block;font-size:13px;color:var(--text-muted);margin-top:1px;}
+  .m-sheet-ico{width:44px;height:44px;border-radius:15px;display:inline-flex;align-items:center;justify-content:center;background:var(--chip-bg);flex-shrink:0;}
+  .m-sheet-ico.is-primary{background:linear-gradient(135deg, var(--brand), var(--brand-2));color:#fff;}
+  .m-sheet-ico svg{width:22px;height:22px;}
+
+  /* toasts and the save indicator float above the tab bar */
+  .toast-container{bottom:calc(88px + env(safe-area-inset-bottom)) !important;left:14px !important;right:14px !important;transform:none !important;}
+  .save-indicator-floating{bottom:calc(86px + env(safe-area-inset-bottom)) !important;right:14px !important;}
+  body:has(.side-panel) .toast-container,body:has(.modal-overlay.visible) .toast-container{bottom:calc(96px + env(safe-area-inset-bottom)) !important;}
+  body:has(.side-panel) .save-indicator-floating{display:none;}
+
+  /* ── filters: one search field, then rows that scroll sideways ── */
+  .view-toolbar,.gantt-toolbar{display:flex;flex-wrap:wrap;gap:10px;padding:2px 0 6px;margin:0;}
+  .view-toolbar .vt-search,.gantt-toolbar .vt-search{order:-1;flex:1 0 100%;max-width:none !important;margin:0 !important;}
+  .vt-search input{min-height:46px;}
+  .group-toggle{flex:1 0 100%;overflow-x:auto;white-space:nowrap;scrollbar-width:none;-webkit-overflow-scrolling:touch;}
+  .group-toggle::-webkit-scrollbar,.vt-filters::-webkit-scrollbar{display:none;}
+  .group-toggle button{flex:0 0 auto;min-height:40px;padding:0 16px;}
+  .vt-filters{display:flex;flex:1 0 100%;gap:8px;align-items:center;overflow-x:auto;scrollbar-width:none;margin:0 -14px;padding:2px 14px 6px;-webkit-overflow-scrolling:touch;}
+  .vt-filters > *{flex:0 0 auto;}
+  .vt-filters .vt-divider{display:none;}
+  .chip-filter{min-height:40px;display:inline-flex;align-items:center;padding:0 15px !important;white-space:nowrap;}
+  .sf-select{min-height:40px;height:40px;}
+  .tf-label{font-size:13px;}
+  .vt-expand-toggle{min-height:40px;}
+  .gantt-toolbar > span{display:none;}
+
+  /* ── list: groups and rows ── */
+  .group{border-radius:24px;}
+  .group-header{display:flex !important;flex-wrap:wrap;align-items:center;gap:6px 10px;padding:14px 14px 12px !important;}
+  .gh-drag-handle{display:none !important;}
+  .gh-caret{order:0;}
+  .gh-id{order:1;}
+  .gh-route{order:2;flex:1 1 auto;min-width:0;font-size:12.5px;}
+  .gh-header-chip,.group-header > .chip{order:3;}
+  .gh-actions{order:4;margin-left:auto;opacity:1 !important;display:flex !important;}
+  .gh-actions button{width:42px;height:42px;}
+  .group-header .gh-title{order:5;flex:1 0 100%;font-size:18px;line-height:1.25;white-space:normal;}
+  .group-header .bd-chip{order:6;flex:1 0 100%;height:auto;min-height:28px;padding:5px 11px;flex-wrap:wrap;white-space:normal;border-radius:14px;}
+  .group-header .gh-progress{order:7;flex:1 0 100%;}
+  .gh-tags{order:6;flex:1 0 100%;}
+  .task-row{display:flex !important;flex-direction:row !important;flex-wrap:wrap;align-items:center !important;align-content:flex-start;gap:8px 10px;padding:13px 14px !important;}
+  .task-row .drag-handle,.task-row .tc-toggle.empty,.task-row .tc-actions,.task-row .tc-hours{display:none !important;}
+  .task-row .tc-toggle{order:0;width:30px;height:30px;}
+  .task-row .tc-title{order:1;flex:1 1 calc(100% - 44px);width:auto !important;min-width:0;padding:0 !important;}
+  .task-row .tc-title-main{font-size:16px;line-height:1.3;white-space:normal;}
+  .task-row .tc-title-sub{margin-top:6px;gap:6px;flex-wrap:wrap;}
+  .task-row .stat-btn{order:2;align-self:center !important;}
+  .task-row .tc-assignee{order:3;}
+  .task-row > .chip{display:inline-flex !important;order:4;}
+  .task-row .tc-due{order:5;font-size:13.5px;}
+  .task-row .tc-prog{order:6;margin-left:auto;min-width:96px;}
+  .task-row .stat-btn,.task-row .tc-assignee{min-height:42px;display:inline-flex;align-items:center;}
+  .add-task-row{min-height:48px;display:flex;align-items:center;padding-left:16px;font-size:15px;}
+
+  /* ── board: swipe between columns ── */
+  .kanban{scroll-snap-type:x mandatory;gap:12px;padding-bottom:10px;margin:0 -14px;padding-left:14px;padding-right:14px;}
+  .kb-col{scroll-snap-align:center;flex:0 0 88%;min-width:0;}
+  .kb-card{padding:16px 16px 14px;}
+
+  /* ── subtask panel: full screen ── */
+  .side-panel{
+    position:fixed !important;inset:0 !important;width:100% !important;max-width:none !important;height:100dvh !important;max-height:none !important;margin:0 !important;border-radius:0 !important;transform:none;
+    padding-top:env(safe-area-inset-top);z-index:300;
+  }
+  .panel-backdrop{display:none !important;}
+  .sp-head{padding:12px 14px;position:sticky;top:0;z-index:3;}
+  .sp-head button{width:46px;height:46px;}
+  .side-panel .sp-title{font-size:22px !important;white-space:normal;}
+  .sp-body{padding-bottom:calc(28px + env(safe-area-inset-bottom));}
+  .sp-props{row-gap:14px;}
+  .pill-btn{min-height:40px;}
+  .sp-section h4 button{width:44px;height:44px;}
+  .att-action{width:44px;height:44px;}
+
+  /* ── dialogs become bottom sheets ── */
+  .modal-overlay{align-items:flex-end !important;justify-content:center;padding:0 !important;}
+  .modal-overlay .modal,.modal-overlay.visible .modal{
+    width:100% !important;max-width:none !important;max-height:92dvh;overflow-y:auto;-webkit-overflow-scrolling:touch;
+    border-radius:30px 30px 0 0 !important;padding:22px 18px calc(18px + env(safe-area-inset-bottom)) !important;margin:0 !important;
+  }
+  .modal-overlay.visible .modal{animation:pmtSheetUp .3s cubic-bezier(.22,1,.36,1) both;}
+  .modal-title{font-size:24px;}
+  .modal-close{width:46px;height:46px;}
+  .modal .form-row.cols-2,.modal .form-row.cols-3{grid-template-columns:1fr 1fr;}
+  .modal .form-row.cols-3 > :first-child{grid-column:1 / -1;}
+  .modal .form-row.cols-2.stack{grid-template-columns:1fr;}
+  .modal-actions{
+    position:sticky;bottom:calc(-18px - env(safe-area-inset-bottom));z-index:2;margin:14px -18px calc(-18px - env(safe-area-inset-bottom));
+    padding:12px 18px calc(12px + env(safe-area-inset-bottom));background:var(--surface);border-top:1px solid var(--border);gap:10px;
+  }
+  .modal-actions .btn{min-height:48px;flex:1;justify-content:center;}
+  .modal-actions .btn-danger.btn-sm{flex:0 0 auto;}
+  .import-modal .imp-steps li{flex-wrap:wrap;}
+
+  /* ── pickers (status, assignee, type, ...) as a sheet from the bottom ── */
+  .popover{
+    position:fixed !important;left:12px !important;right:12px !important;top:auto !important;bottom:calc(12px + env(safe-area-inset-bottom)) !important;
+    width:auto !important;min-width:0 !important;max-height:62dvh;overflow:auto;border-radius:26px;padding:8px;z-index:450;
+    box-shadow:0 30px 60px -20px rgba(0,0,0,.55);
+  }
+  .pop-item{min-height:50px;padding:0 16px;font-size:16px;}
+
+  /* ── other pages ── */
+  .sm-row{grid-template-columns:minmax(0,1fr) auto 30px;}
+  .sm-stepper button{width:42px;height:42px;}
+  .sm-stepper input[type="number"]{width:68px;}
+  .tcard{min-height:176px;}
+  .user-card .btn{min-height:44px;}
+  .dh-stats{grid-template-columns:1fr;}
+  .ql-item .ql-act-btn{opacity:1 !important;}
+  .tlx{max-height:none;}
+  .notif-panel{max-height:80dvh;}
+}
+@media (hover:none){
+  .gh-actions,.tc-actions,.ql-act-btn,.sm-del{opacity:1;}
+}
+
 </style>
 </head>
 <body data-theme="light">
@@ -4842,7 +5039,70 @@ let _viewEnterTimer = null;
 function prefersReducedMotion(){
   return !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
 }
+const M_ICONS = {
+  home: '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7.5" height="7.5" rx="2"/><rect x="13.5" y="3" width="7.5" height="7.5" rx="2"/><rect x="3" y="13.5" width="7.5" height="7.5" rx="2"/><rect x="13.5" y="13.5" width="7.5" height="7.5" rx="2"/></svg>',
+  tasks: '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="3.5" width="17" height="17" rx="4"/><path d="m8.5 12.5 2.5 2.5 4.5-5"/></svg>',
+  today: '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>',
+  schedule: '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="5" width="17" height="15.5" rx="3.5"/><path d="M8 3v4M16 3v4M3.5 10h17"/></svg>',
+  menu: '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg>',
+  plus: '<svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>',
+};
+const M_TASK_VIEWS = ['tasks', 'kanban', 'gantt', 'timeline', 'fulltask'];
+function buildMobileChrome(){
+  const app = document.getElementById('app');
+  if(!app || document.getElementById('mTabbar')) return;
+  const bar = document.createElement('nav');
+  bar.id = 'mTabbar'; bar.className = 'm-tabbar'; bar.setAttribute('aria-label', 'Main');
+  bar.innerHTML = [['dashboard', 'Home', 'home'], ['tasks', 'Tasks', 'tasks'], ['focus', 'Today', 'today'], ['schedule', 'Schedule', 'schedule']].map(([v, l, i]) =>
+    `<button class="m-tab" data-mview="${v}" aria-label="${l}">${M_ICONS[i]}<span>${l}</span></button>`).join('') +
+    `<button class="m-tab" id="mMenuTab" aria-label="Menu">${M_ICONS.menu}<span>Menu</span></button>`;
+  bar.addEventListener('click', e => {
+    const b = e.target.closest('.m-tab'); if(!b) return;
+    if(b.dataset.mview) setView(b.dataset.mview); else toggleMobileSidebar();
+  });
+  const fab = document.createElement('button');
+  fab.id = 'mFab'; fab.className = 'm-fab'; fab.setAttribute('aria-label', 'Add'); fab.innerHTML = M_ICONS.plus;
+  fab.onclick = () => openMobileSheet();
+  const sheet = document.createElement('div');
+  sheet.id = 'mSheet'; sheet.className = 'm-sheet';
+  sheet.innerHTML = `<div class="m-sheet-backdrop" onclick="closeMobileSheet()"></div><div class="m-sheet-panel" role="menu">
+      <div class="m-sheet-grip"></div>
+      <button class="m-sheet-item" data-act="subtask"><span class="m-sheet-ico is-primary">${M_ICONS.plus}</span><span><b>New subtask</b><small>Add work under a task</small></span></button>
+      <button class="m-sheet-item" data-act="task"><span class="m-sheet-ico">${M_ICONS.tasks}</span><span><b>New task</b><small>A new group of subtasks</small></span></button>
+      <button class="m-sheet-item" data-act="import"><span class="m-sheet-ico"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 16V5"/><path d="m7 9 5-5 5 5"/><path d="M5 20h14"/></svg></span><span><b>Import from Excel</b><small>Fill in the template and upload it</small></span></button>
+      <button class="m-sheet-item" data-act="export"><span class="m-sheet-ico"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v11"/><path d="m7 11 5 5 5-5"/><path d="M5 20h14"/></svg></span><span><b>Export to Excel</b><small>All tasks and subtasks, one sheet per phase</small></span></button>
+    </div>`;
+  sheet.addEventListener('click', e => {
+    const b = e.target.closest('.m-sheet-item'); if(!b) return;
+    closeMobileSheet();
+    setTimeout(() => {
+      ({ subtask: () => openNewTaskModal(), task: () => openNewWorkItemModal(), import: () => openImportModal(), export: () => exportProjectToExcel() })[b.dataset.act]();
+    }, 120);
+  });
+  app.append(bar, fab, sheet);
+}
+function openMobileSheet(){
+  const s = document.getElementById('mSheet'); if(!s) return;
+  const w = canWriteView('tasks');
+  s.querySelectorAll('[data-act="subtask"],[data-act="task"],[data-act="import"]').forEach(b => { b.style.display = w ? '' : 'none'; });
+  s.classList.add('open');
+}
+function closeMobileSheet(){ const s = document.getElementById('mSheet'); if(s) s.classList.remove('open'); }
+function updateMobileChrome(){
+  buildMobileChrome();
+  const bar = document.getElementById('mTabbar'); if(!bar) return;
+  const v = state.activeView;
+  bar.querySelectorAll('[data-mview]').forEach(b => {
+    const key = b.dataset.mview;
+    b.style.display = canReadView(key) ? '' : 'none';
+    b.classList.toggle('active', key === v || (key === 'tasks' && M_TASK_VIEWS.includes(v)));
+  });
+  const fab = document.getElementById('mFab');
+  if(fab) fab.style.display = (['dashboard', 'focus'].concat(M_TASK_VIEWS).includes(v) && state.activeProject && canWriteView('tasks')) ? '' : 'none';
+  closeMobileSheet();
+}
 function playViewEnter(){
+  if(typeof updateMobileChrome === 'function') updateMobileChrome();
   if(prefersReducedMotion()) return;
   const main = document.querySelector('.main');
   if(!main) return;
@@ -5819,6 +6079,7 @@ function renderWorkView(opts){
         <button data-g="assignee" class="${filters.groupBy==='assignee'?'active':''}">By assignee</button>
         <button data-g="date"     class="${filters.groupBy==='date'?'active':''}">By date</button>
       </div>
+      <div class="vt-filters">
       <button class="btn btn-ghost btn-sm vt-expand-toggle" id="expandCollapseAll" title="${filters.allCollapsed?'Expand all groups':'Collapse all groups'}">
         ${filters.allCollapsed ? ICONS.chevronsDown + '<span>Expand all</span>' : ICONS.chevronsUp + '<span>Collapse all</span>'}
       </button>
@@ -5828,6 +6089,7 @@ function renderWorkView(opts){
       <span class="chip-filter ${filters.overdue?'active':''}" data-f="overdue">Overdue · ${parents.filter(t=>t.due && t.status!=='done' && daysUntil(t.due)<0).length}</span>
       ${typeFilterChips(parents)}
       ${systemFilterSelect()}
+      </div>
       <div class="vt-search">
         <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="11" cy="11" r="7"/><path d="m20 20-3-3"/></svg>
         <input id="taskSearch" placeholder="Search subtasks…" value="${escHtml(filters.search||'')}"/>
@@ -9330,8 +9592,8 @@ function renderKanban(){
         <button data-cb="status" class="${colBy==='status'?'active':''}">By status</button>
         <button data-cb="phase"  class="${colBy==='phase'?'active':''}">By phase</button>
       </div>
-      ${typeFilterChips(allBoardTasks)}
-      ${systemFilterSelect()}
+      <div class="vt-filters">${typeFilterChips(allBoardTasks)}
+      ${systemFilterSelect()}</div>
       <div class="vt-search" style="max-width:220px;margin-left:auto">
         <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="11" cy="11" r="7"/><path d="m20 20-3-3"/></svg>
         <input id="kanbanSearch" placeholder="Search subtasks…" value="${escHtml(kanbanViewState.search||'')}"/>
