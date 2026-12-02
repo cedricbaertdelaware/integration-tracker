@@ -4456,7 +4456,6 @@ const LS_STATE = 'it-v2-state';
 const LS_CURR  = 'it-v2-current';
 const LS_THEME = 'it-v2-theme';
 const LS_COLLAPSE = 'it-v2-sidebar';
-const LS_RECOVERY = 'it-v2-recovery-used';
 
 try{
   firebase.initializeApp({
@@ -4515,13 +4514,6 @@ function ensureDefaults(){
   ['mon','tue','wed','thu','fri'].forEach(d => {
     if(!state.scheduleTemplate[d]) state.scheduleTemplate[d] = { am: null, pm: null };
   });
-  // Ensure Cédric admin exists
-  if(!state.users.find(u => u.email && u.email.toLowerCase() === 'cedric.baert@delaware.pro')){
-    sha256('Tie2eiha3759').then(h => {
-      state.users.unshift({id:1, name:'Cédric Baert', email:'cedric.baert@delaware.pro', password:h, role:'admin', perms:ROLE_DEFAULTS.admin, active:true, created:new Date().toISOString()});
-      saveState();
-    });
-  }
 }
 // Preview mode flag — set to true when seed data is loaded (sandbox / Claude.ai preview).
 // While this is true, saveState() does nothing, so demo edits don't persist anywhere.
@@ -4618,16 +4610,6 @@ function doLogin(){
   sha256(pw).then(h => {
     const hashed = state.users.find(u => u.email && u.email.toLowerCase() === email && u.password === h && u.active !== false);
     if(hashed){ currentUser = hashed; err.classList.remove('visible'); saveCurrentUser(); bootApp(); return; }
-    // One-time admin recovery (local flag)
-    const recoveryUsed = localStorage.getItem(LS_RECOVERY) === '1';
-    const existing = state.users.find(u => u.email && u.email.toLowerCase() === email);
-    if(!recoveryUsed && existing && email === 'cedric.baert@delaware.pro'){
-      existing.password = h; existing.role = 'admin'; existing.perms = ROLE_DEFAULTS.admin; existing.active = true;
-      localStorage.setItem(LS_RECOVERY, '1'); saveState();
-      currentUser = existing; err.classList.remove('visible'); saveCurrentUser(); bootApp();
-      toast('Admin password reset (one-time recovery used on this device)', 'warning');
-      return;
-    }
     err.textContent = 'Invalid email or password.'; err.classList.add('visible');
   });
 }
