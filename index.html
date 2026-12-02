@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>SAP Project Management Tool</title>
+<title>Project Management Tool</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Urbanist:wght@400;500;600;700&display=swap" rel="stylesheet">
@@ -3897,6 +3897,25 @@ label{font:600 13px var(--sans);letter-spacing:0;text-transform:none;color:var(-
 
 .group.drop-into{outline:2px dashed var(--accent);outline-offset:-2px;}
 
+.u-projects{display:flex;flex-direction:column;gap:6px;max-height:190px;overflow:auto;padding:8px;border:1px solid var(--border);border-radius:16px;}
+.u-proj{display:flex;align-items:center;gap:10px;padding:6px 8px;border-radius:10px;cursor:pointer;font-size:14px;font-weight:500;text-transform:none;letter-spacing:0;color:var(--text);}
+.u-proj:hover{background:var(--track);}
+.u-proj input{width:auto;margin:0;}
+.u-proj-dot{width:11px;height:11px;border-radius:4px;flex-shrink:0;}
+.u-proj-lock{margin-left:auto;font-size:12px;color:var(--text-muted);}
+.u-proj.is-locked{cursor:default;opacity:.85;}
+.u-proj-note{margin-top:6px;font-size:12.5px;color:var(--text-muted);}
+.chip-proj{display:inline-flex;align-items:center;gap:5px;background:var(--chip-bg);color:var(--text);font-weight:600;}
+.chip-proj i{width:8px;height:8px;border-radius:3px;display:inline-block;}
+
+.dash-budget{display:flex;align-items:center;gap:26px;flex-wrap:wrap;padding:12px 18px;border-radius:20px;background:var(--glass);border:1px solid var(--glass-edge);box-shadow:var(--shadow-sm);}
+.dash-budget.is-empty{padding:6px 14px;background:none;border:0;box-shadow:none;}
+.db-fig{display:flex;align-items:baseline;gap:8px;}
+.db-fig b{font-size:22px;font-weight:600;letter-spacing:-.02em;}
+.db-fig span{font-size:13.5px;color:var(--text-muted);}
+.db-fig small{font-size:12.5px;color:var(--text-dim);}
+.db-fig.is-muted b{font-size:17px;color:var(--text-muted);}
+
 </style>
 </head>
 <body data-theme="light">
@@ -3923,7 +3942,7 @@ label{font:600 13px var(--sans);letter-spacing:0;text-transform:none;color:var(-
   <div class="login-box">
     <div class="login-brand">
       <div class="login-mark">i</div>
-      <div><div class="login-title">SAP PMT</div><div class="login-sub">SAP Project Management Tool</div></div>
+      <div><div class="login-title">PMT</div><div class="login-sub">Project Management Tool</div></div>
     </div>
 
     <div id="loginForm">
@@ -3964,7 +3983,7 @@ label{font:600 13px var(--sans);letter-spacing:0;text-transform:none;color:var(-
     <div class="sb-main">
     <div class="logo">
       <div class="logo-mark">P</div>
-      <div class="logo-text">SAP PMT<small>Project management</small></div>
+      <div class="logo-text">PMT<small>Project management</small></div>
       <button id="sidebarToggleBtn" class="sb-circle sb-toggle" onclick="toggleSidebar()" title="Collapse sidebar" aria-label="Collapse sidebar"></button>
     </div>
 
@@ -4491,6 +4510,7 @@ function ensureDefaults(){
   state.scheduleMonths = state.scheduleMonths || {};
   normalizeBrandColors();
   normalizeUserPerms();
+  normalizeProjectAccess();
   // Ensure all 5 weekdays exist in the template object so renderers can iterate safely
   ['mon','tue','wed','thu','fri'].forEach(d => {
     if(!state.scheduleTemplate[d]) state.scheduleTemplate[d] = { am: null, pm: null };
@@ -4571,7 +4591,8 @@ function startRealtimeSync(){
     Object.assign(state, data, {activeProject:ap, activeView:av});
     normalizeBrandColors();
     normalizeUserPerms();
-    if(currentUser){ renderAll(); }
+    normalizeProjectAccess();
+    if(currentUser){ ensureAccessibleActiveProject(); renderProjectList(); renderAll(); }
   });
 }
 function saveCurrentUser(){
@@ -4734,6 +4755,8 @@ function bootApp(){
     if(w >= 200 && w <= 500) ganttViewState.taskColW = w;
   }catch(_){}
   applyRBAC();
+  normalizeProjectAccess();
+  ensureAccessibleActiveProject();
   if(!state.activeProject && state.projects.length) state.activeProject = state.projects[0].id;
   const _bootProj = state.projects.find(p => p.id === state.activeProject);
   applyProjectTheme(_bootProj ? _bootProj.color : null);
@@ -4760,6 +4783,37 @@ function normalizeUserPerms(){
     });
     if(filled) u.perms = filled;
   });
+}
+const OWNER_EMAIL = 'cedric.baert@delaware.pro';
+function isOwnerUser(u){ return !!u && String(u.email || '').trim().toLowerCase() === OWNER_EMAIL; }
+function ownerUser(){ return (state.users || []).find(isOwnerUser) || null; }
+function userHasProject(u, p){
+  if(!u || !p) return false;
+  if(isOwnerUser(u)) return true;
+  return (p.members || []).includes(u.name);
+}
+function visibleProjects(){ return (state.projects || []).filter(p => userHasProject(currentUser, p)); }
+function accessibleProjectIds(){ return new Set(visibleProjects().map(p => p.id)); }
+// Run on every load / sync. The first time (before access existed) everybody keeps access to every project;
+// from then on only what is set in Team (or Members) counts. Cédric is always put back.
+function normalizeProjectAccess(){
+  const owner = ownerUser();
+  const everyone = (state.users || []).filter(u => u.active !== false).map(u => u.name);
+  (state.projects || []).forEach(p => {
+    p.members = Array.isArray(p.members) ? p.members.slice() : [];
+    if(!state.projectAccessV2) everyone.forEach(n => { if(!p.members.includes(n)) p.members.push(n); });
+    if(owner && !p.members.includes(owner.name)) p.members.push(owner.name);
+  });
+  if((state.users || []).length && (state.projects || []).length) state.projectAccessV2 = true;   // from now on access is explicit
+}
+// Make sure the open project is one the user may see
+function ensureAccessibleActiveProject(){
+  if(!currentUser) return;
+  const vis = visibleProjects();
+  if(!vis.some(p => p.id === state.activeProject)){
+    state.activeProject = vis.length ? vis[0].id : null;
+    if(typeof applyProjectTheme === 'function') applyProjectTheme(vis[0] ? vis[0].color : null);
+  }
 }
 function applyRBAC(){
   ALL_VIEWS.forEach(v => {
@@ -4834,11 +4888,13 @@ function renderNav(){
 
 function renderProjectList(){
   const list = document.getElementById('projectList');
-  if(!state.projects.length){
-    list.innerHTML = '<div class="proj-empty">No projects yet</div>';
+  ensureAccessibleActiveProject();
+  const shown = visibleProjects();
+  if(!shown.length){
+    list.innerHTML = state.projects.length ? '<div class="proj-empty">No projects shared with you yet</div>' : '<div class="proj-empty">No projects yet</div>';
     return;
   }
-  list.innerHTML = state.projects.map((p, idx) => {
+  list.innerHTML = shown.map((p, idx) => {
     const count = state.workItems.filter(w => w.projectId === p.id).length;
     const active = p.id === state.activeProject;
     const isDefault = idx === 0;
@@ -5087,7 +5143,8 @@ function computeNotifications(){
   const me = currentUser.name;
   // Tasks assigned to me OR I'm an admin → check all
   const isAdmin = currentUser.role === 'admin';
-  const myTasks = state.tasks.filter(t => !t.parentTaskId && (isAdmin || t.assignee === me));
+  const _okProj = accessibleProjectIds();
+  const myTasks = state.tasks.filter(t => !t.parentTaskId && _okProj.has(t.projectId) && (isAdmin || t.assignee === me));
   myTasks.forEach(t => {
     if(t.status === 'done') return;
     if(t.due){
@@ -5624,6 +5681,7 @@ function renderDashboard(){
       <div class="dh-health" title="${escHtml(healthReasons.join(', '))}"><i style="background:${healthDot}"></i>${healthLabel}<b>${healthScore}/100</b></div>
     </section>
 
+    ${budgetStripHtml(proj)}
     <div class="dash-links">
       <span class="dash-links-label">Links</span>
       <div class="ql-grid" id="qlGrid">${links.length ? renderQuickLinks(proj) : ''}</div>
@@ -10143,7 +10201,8 @@ function renderFocus(){
   const inAWeek = new Date(today); inAWeek.setDate(inAWeek.getDate() + 7);
 
   // Mine, not done, sorted: overdue first, then today, then this week, then later, then no date
-  const mine = state.tasks.filter(t => t.assignee === me && t.status !== 'done' && !t.parentTaskId);
+  const _okProj = accessibleProjectIds();
+  const mine = state.tasks.filter(t => t.assignee === me && t.status !== 'done' && !t.parentTaskId && _okProj.has(t.projectId));
   // Bucketise
   const buckets = {
     overdue: [],
@@ -10313,7 +10372,7 @@ function buildExportWorkbook(ExcelJS, ctx){
   const hasNoPhase = top.some(s => !s.phase || !phaseKeys.has(s.phase));
 
   const wb = new ExcelJS.Workbook();
-  wb.creator = 'SAP PMT'; wb.created = now; wb.modified = now;
+  wb.creator = 'PMT'; wb.created = now; wb.modified = now;
   wb.calcProperties.fullCalcOnLoad = true;
 
   // ── shared styling helpers ───────────────────────────────────────────────
@@ -10559,7 +10618,7 @@ function buildExportWorkbook(ExcelJS, ctx){
   const byDateDesc = (a, b) => String(b.at || '').localeCompare(String(a.at || ''));
   const kb = n => n == null ? '' : n < 1024 ? `${n} B` : n < 1048576 ? `${Math.round(n / 1024)} KB` : `${(n / 1048576).toFixed(1)} MB`;
 
-  listSheet('Links & files', 'Every link and attachment on a subtask. Click a link name to open it. Attached files stay in SAP PMT, only their names are listed here.',
+  listSheet('Links & files', 'Every link and attachment on a subtask. Click a link name to open it. Attached files stay in PMT, only their names are listed here.',
     [['Kind', 12], ['Name', 40], ['Task', 30], ['Subtask', 40], ['Phase', 12], ['Address', 60], ['Size', 10], ['Added by', 18], ['Added on', 17]],
     allLinks, (row, x) => {
       const v = [x.kind, x.kind === 'Link' ? link(x.name, x.url) : x.name, x.task.title || '', x.sub.title || '', x.phase, x.url || '', kb(x.size), x.by || '', stampOf(x.at)];
@@ -10592,7 +10651,7 @@ function buildExportWorkbook(ExcelJS, ctx){
     ws.getCell('A1').value = project.name;
     ws.getCell('A1').font = { name: FONT, size: 20, bold: true, color: { argb: INK } };
     ws.getRow(1).height = 34; ws.getCell('A1').alignment = { vertical: 'middle' };
-    ws.getCell('A2').value = `Tasks and subtasks, exported from SAP PMT on ${stamp}${ctx.exportedBy ? ' by ' + ctx.exportedBy : ''}.`;
+    ws.getCell('A2').value = `Tasks and subtasks, exported from PMT on ${stamp}${ctx.exportedBy ? ' by ' + ctx.exportedBy : ''}.`;
     ws.getCell('A2').font = { name: FONT, size: 10, color: { argb: MUTED } };
 
     const section = (r, text) => { const c = ws.getCell(`A${r}`); c.value = text; c.font = { name: FONT, size: 12, bold: true, color: { argb: INK } }; ws.getRow(r).height = 22; c.alignment = { vertical: 'bottom' }; };
@@ -10666,7 +10725,7 @@ function buildExportWorkbook(ExcelJS, ctx){
       'A subtask that belongs to another subtask sits right under it, starts with ↳ and names it in "Part of subtask". These are not counted in the totals.',
       'The numbers on this sheet and on "Tasks" are formulas. Change a status on a phase sheet and they follow. "Days late" is worked out again every day you open the file.',
       'A subtask can have several links. Its phase sheet shows the first one; "Links & files" lists them all.',
-      'This file is a snapshot. Changes you make here do not go back into SAP PMT.',
+      'This file is a snapshot. Changes you make here do not go back into PMT.',
     ].forEach(text => {
       const c = ws.getCell(`A${r}`);
       c.value = '•  ' + text; c.font = { name: FONT, size: 10, color: { argb: INK } };
@@ -10797,7 +10856,7 @@ function buildImportTemplate(ExcelJS, ctx){
   const existing = (ctx.tasks || []).slice().sort((a, b) => String(a.title || '').localeCompare(String(b.title || '')));
 
   const wb = new ExcelJS.Workbook();
-  wb.creator = 'SAP PMT'; wb.created = new Date();
+  wb.creator = 'PMT'; wb.created = new Date();
   wb.calcProperties.fullCalcOnLoad = true;
   const border = { top: { style: 'thin', color: { argb: LINE } }, bottom: { style: 'thin', color: { argb: LINE } }, left: { style: 'thin', color: { argb: LINE } }, right: { style: 'thin', color: { argb: LINE } } };
   const colLetter = n => { let s = ''; while(n > 0){ const m = (n - 1) % 26; s = String.fromCharCode(65 + m) + s; n = Math.floor((n - 1) / 26); } return s; };
@@ -10910,7 +10969,7 @@ function buildImportTemplate(ExcelJS, ctx){
     ws.getColumn(1).width = 5; ws.getColumn(2).width = 24; ws.getColumn(3).width = 96;
     ws.getCell('A1').value = `Import tasks and subtasks into ${project.name}`;
     ws.getCell('A1').font = { name: FONT, size: 18, bold: true, color: { argb: INK } }; ws.getRow(1).height = 32; ws.getCell('A1').alignment = { vertical: 'middle' };
-    ws.getCell('A2').value = 'Fill in this file, save it, and upload it in SAP PMT with Import.';
+    ws.getCell('A2').value = 'Fill in this file, save it, and upload it in PMT with Import.';
     ws.getCell('A2').font = { name: FONT, size: 10, color: { argb: MUTED } };
     let r = 4;
     const h = text => { const c = ws.getCell(`A${r}`); c.value = text; c.font = { name: FONT, size: 12, bold: true, color: { argb: INK } }; ws.getRow(r).height = 22; c.alignment = { vertical: 'bottom' }; r++; };
@@ -10924,7 +10983,7 @@ function buildImportTemplate(ExcelJS, ctx){
     step(1, 'On the "Tasks" sheet, add one row for every new task. Only the name is required.');
     step(2, 'On the "Subtasks" sheet, add one row for every subtask and choose its task in the first column. The list shows the tasks already in the project and the ones you just typed on the "Tasks" sheet.');
     step(3, 'Use the dropdowns for phase, status, priority, assignee and type. Type dates as day/month/year, for example 15/12/2026.');
-    step(4, 'Save the file and upload it in SAP PMT. You get a preview of what will be created, and of any row that needs fixing, before anything is saved.');
+    step(4, 'Save the file and upload it in PMT. You get a preview of what will be created, and of any row that needs fixing, before anything is saved.');
     r++;
     h('Good to know');
     step('•', 'The grey rows that start with "EXAMPLE:" show the format. They are ignored when you import, so you can leave them or overwrite them.');
@@ -11477,7 +11536,7 @@ function renderUsersView(){
             <div class="user-info">
               <div class="user-name">${escHtml(u.name)}</div>
               <div class="user-email">${escHtml(u.email)}</div>
-              <div class="user-meta"><span class="chip chip-accent">${escHtml(u.role)}</span>${u.active===false?'<span class="chip chip-muted">Inactive</span>':''}</div>
+              <div class="user-meta"><span class="chip chip-accent">${escHtml(u.role)}</span>${u.active===false?'<span class="chip chip-muted">Inactive</span>':''}${state.projects.filter(p => userHasProject(u, p)).map(p => `<span class="chip chip-proj" title="${escHtml(p.name)}"><i style="background:${p.color || '#0B7F73'}"></i>${escHtml((p.code || p.name).toString().toUpperCase())}</span>`).join('')}</div>
             </div>
             <button class="btn btn-outline btn-sm" onclick="openUserModal(${u.id})">Edit</button>
           </div>`).join('')}
@@ -11536,7 +11595,7 @@ function openUserModal(id){
         <div class="modal-title">${editing?'Edit':'Add'} user<button class="modal-close" onclick="closeUserModal()">×</button></div>
         <div class="form-row cols-2">
           <div class="form-group"><label>Name<span class="req">*</span></label><input id="u-name" value="${escHtml(u.name)}"/></div>
-          <div class="form-group"><label>Email<span class="req">*</span></label><input id="u-email" type="email" value="${escHtml(u.email)}"/></div>
+          <div class="form-group"><label>Email<span class="req">*</span></label><input id="u-email" type="email" value="${escHtml(u.email)}" ${isOwnerUser(u) ? 'readonly title="This account always has access to every project"' : ''}/></div>
         </div>
         <div class="form-row cols-2">
           <div class="form-group"><label>Role</label><select id="u-role" onchange="applyRoleToUserForm(this.value)">
@@ -11574,6 +11633,14 @@ function openUserModal(id){
                 <label style="font-family:var(--mono);font-size:10px;display:flex;align-items:center;gap:5px"><input type="checkbox" class="u-perm" data-view="${v}" data-kind="w" ${u.perms&&u.perms[v]&&u.perms[v].w?'checked':''}/> write</label>
               </div>`).join('')}
           </div>
+        </div>
+        <div class="form-group"><label>Project access</label>
+          <div class="u-projects">${state.projects.length ? state.projects.map(p => {
+            const owner = isOwnerUser(u);
+            const on = owner || (editing ? (p.members || []).includes(u.name) : p.id === state.activeProject);
+            return `<label class="u-proj ${owner ? 'is-locked' : ''}"><input type="checkbox" class="u-proj-cb" data-pid="${p.id}" ${on ? 'checked' : ''} ${owner ? 'disabled' : ''}/><span class="u-proj-dot" style="background:${p.color || '#0B7F73'}"></span><span>${escHtml(p.name)}</span>${owner ? '<span class="u-proj-lock">always</span>' : ''}</label>`;
+          }).join('') : '<span style="color:var(--text-dim);font-size:13px">No projects yet.</span>'}</div>
+          ${isOwnerUser(u) ? '<div class="u-proj-note">This user always has access to every project.</div>' : ''}
         </div>
         <div class="modal-actions">
           ${editing && u.role !== 'admin' ? `<button class="btn btn-danger btn-sm" onclick="deleteUser(${u.id})">Remove user</button>` : ''}
@@ -11663,9 +11730,21 @@ function readUserPerms(){
   });
   return perms;
 }
+// Writes the "Project access" checkboxes of the user modal into the projects' member lists
+function applyProjectChoices(u){
+  document.querySelectorAll('.u-proj-cb').forEach(cb => {
+    const p = state.projects.find(x => x.id === Number(cb.dataset.pid));
+    if(!p) return;
+    p.members = p.members || [];
+    const has = p.members.includes(u.name);
+    if(cb.checked && !has) p.members.push(u.name);
+    if(!cb.checked && has && !isOwnerUser(u)) p.members = p.members.filter(m => m !== u.name);
+  });
+  normalizeProjectAccess();
+}
 function saveUser(editId){
   const name = document.getElementById('u-name').value.trim();
-  const email = document.getElementById('u-email').value.trim();
+  let email = document.getElementById('u-email').value.trim();
   const role = document.getElementById('u-role').value;
   const pw = document.getElementById('u-pw').value;
   if(!name || !email){ toast('Name and email required', 'error'); return; }
@@ -11680,7 +11759,11 @@ function saveUser(editId){
     if(editId){
       const u = state.users.find(x => x.id === editId);
       if(!u) return;
+      const oldName = u.name;
+      if(isOwnerUser(u)) email = u.email;                       // the always-access account keeps its email
       u.name = name; u.email = email; u.role = role; u.perms = perms; u.availability = availability;
+      if(oldName !== name) state.projects.forEach(p => { p.members = (p.members || []).map(m => m === oldName ? name : m); });
+      applyProjectChoices(u);
       if(hashedPw) u.password = hashedPw;
       if(currentUser && currentUser.id === u.id){
         currentUser = u;
@@ -11691,9 +11774,11 @@ function saveUser(editId){
     }else{
       if(state.users.find(x => x.email.toLowerCase() === email.toLowerCase())){ toast('Email already in use', 'error'); return; }
       if(!hashedPw) return;
-      state.users.push({id: uid(), name, email, role, perms, availability, password:hashedPw, active:true, created:new Date().toISOString()});
+      const nu = {id: uid(), name, email, role, perms, availability, password:hashedPw, active:true, created:new Date().toISOString()};
+      state.users.push(nu);
+      applyProjectChoices(nu);
     }
-    saveState(); closeUserModal(); renderAll();
+    saveState(); closeUserModal(); renderProjectList(); renderAll();
     toast(editId?'User updated':'User created', 'success');
   };
   if(pw) sha256(pw).then(doSave); else doSave(null);
@@ -11751,7 +11836,8 @@ function openManageMembersModal(){
         <div style="font-size:13.5px;font-weight:500;">${escHtml(u.name)}</div>
         <div style="font-size:12px;color:var(--text-muted);font-family:var(--mono);">${escHtml(u.role)}</div>
       </div>
-      <button onclick="toggleProjectMember('${escHtml(u.name)}')"
+      ${isOwnerUser(u) ? `<span style="padding:5px 14px;border-radius:999px;background:var(--surface-3);color:var(--text-muted);font-size:12px;font-weight:500;white-space:nowrap">🔒 Always</span>` : ''}
+      <button ${isOwnerUser(u) ? 'hidden' : ''} onclick="toggleProjectMember('${escHtml(u.name)}')"
         style="padding:5px 14px;border-radius:999px;border:1.5px solid ${isMember?'var(--danger)':'var(--accent)'};
                background:${isMember?'var(--danger-soft)':'var(--accent-soft)'};
                color:${isMember?'var(--danger)':'var(--accent)'};
@@ -11769,8 +11855,8 @@ function openManageMembersModal(){
           <button class="modal-close" onclick="closeManageMembersModal()">×</button>
         </div>
         <p style="color:var(--text-muted);font-size:12.5px;margin:-6px 0 6px">
-          Klik <strong>＋ Add</strong> om iemand toe te voegen aan dit project.
-          Enkel toegewezen leden verschijnen op het dashboard. Niemand toegewezen = iedereen zichtbaar.
+          Klik <strong>＋ Add</strong> om iemand toegang te geven tot dit project.
+          Enkel deze leden zien het project. Cédric Baert heeft altijd toegang.
         </p>
         <div id="memberStatusBanner" style="margin-bottom:12px;padding:8px 12px;border-radius:8px;font-size:12px;background:${proj.members && proj.members.length ? 'var(--accent-soft)' : 'var(--surface-3)'};color:${proj.members && proj.members.length ? 'var(--accent-deep)' : 'var(--text-muted)'};">
           ${proj.members && proj.members.length
@@ -11790,6 +11876,7 @@ function openManageMembersModal(){
 function toggleProjectMember(name){
   const proj = state.projects.find(p => p.id === state.activeProject);
   if(!proj) return;
+  const _o = ownerUser(); if(_o && _o.name === name){ toast(`${name} always has access to every project`, 'info'); return; }
   proj.members = proj.members || [];
   const idx = proj.members.indexOf(name);
   if(idx >= 0) proj.members.splice(idx, 1);
@@ -11807,7 +11894,8 @@ function toggleProjectMember(name){
           <div style="font-size:13.5px;font-weight:500;">${escHtml(u.name)}</div>
           <div style="font-size:12px;color:var(--text-muted);font-family:var(--mono);">${escHtml(u.role)}</div>
         </div>
-        <button onclick="toggleProjectMember('${escHtml(u.name)}')"
+        ${isOwnerUser(u) ? `<span style="padding:5px 14px;border-radius:999px;background:var(--surface-3);color:var(--text-muted);font-size:12px;font-weight:500;white-space:nowrap">🔒 Always</span>` : ''}
+      <button ${isOwnerUser(u) ? 'hidden' : ''} onclick="toggleProjectMember('${escHtml(u.name)}')"
           style="padding:5px 14px;border-radius:999px;border:1.5px solid ${isMember?'var(--danger)':'var(--accent)'};
                  background:${isMember?'var(--danger-soft)':'var(--accent-soft)'};
                  color:${isMember?'var(--danger)':'var(--accent)'};
@@ -11833,11 +11921,12 @@ function toggleProjectMember(name){
 function clearAllProjectMembers(){
   const proj = state.projects.find(p => p.id === state.activeProject);
   if(!proj) return;
-  proj.members = [];
+  const _o = ownerUser();
+  proj.members = _o ? [_o.name] : [];
   saveState();
   if(state.activeView === 'dashboard') renderDashboard();
   closeManageMembersModal();
-  toast('All members cleared — showing all users', 'info');
+  toast('Access removed for everyone except ' + (_o ? _o.name : 'nobody'), 'info');
 }
 
 function closeManageMembersModal(){
@@ -11862,6 +11951,7 @@ function openNewProjectModal(){
         <div class="form-row">
           <div class="form-group"><label>Description</label><input id="np-desc" placeholder="S/4HANA Cloud implementation"/></div>
         </div>
+        ${budgetFields(null, 'np')}
         <div class="form-row cols-2">
           <div class="form-group"><label>Landscape</label><select id="np-landscape"><option>S/4HANA Public Cloud</option><option>S/4HANA Private Cloud</option><option>S/4HANA On-Premise</option><option>ECC On-Premise</option></select></div>
           <div class="form-group"><label>Phase</label><select id="np-phase"><option>Discovery</option><option>Design</option><option>Build</option><option>Test</option><option>Go-Live</option></select></div>
@@ -11908,6 +11998,42 @@ function closeNewProjectModal(){
   setTimeout(() => document.getElementById('modalRoot').innerHTML = '', 180);
 }
 
+const BUDGET_HOURS_PER_DAY = 8;
+function parseBudgetNumber(raw){
+  let s = String(raw == null ? '' : raw).trim().replace(/[€\s]/g, '');
+  if(!s) return null;
+  if(s.includes(',') && s.includes('.')) s = s.lastIndexOf(',') > s.lastIndexOf('.') ? s.replace(/\./g, '').replace(',', '.') : s.replace(/,/g, '');
+  else s = s.replace(',', '.');
+  const v = parseFloat(s);
+  return isFinite(v) && v >= 0 ? Math.round(v * 100) / 100 : NaN;
+}
+function fmtBudgetDays(n){ return (Math.round(n * 100) / 100).toLocaleString('nl-BE', { maximumFractionDigits: 2 }); }
+function fmtEuro(n, decimals){ return new Intl.NumberFormat('nl-BE', { style: 'currency', currency: 'EUR', minimumFractionDigits: decimals ? 2 : 0, maximumFractionDigits: decimals ? 2 : 0 }).format(n); }
+function budgetFields(b, idp){
+  b = b || {};
+  return `<div class="form-row cols-2">
+    <div class="form-group"><label>Budget in days <span style="font-weight:500;color:var(--text-dim)">(1 day = ${BUDGET_HOURS_PER_DAY} h)</span></label><input id="${idp}-bdays" inputmode="decimal" placeholder="e.g. 120" value="${b.days != null ? escHtml(String(b.days).replace('.', ',')) : ''}"/></div>
+    <div class="form-group"><label>Budget in euro</label><input id="${idp}-beuro" inputmode="decimal" placeholder="e.g. 96000" value="${b.euro != null ? escHtml(String(b.euro).replace('.', ',')) : ''}"/></div>
+  </div>`;
+}
+// Reads the two budget inputs; returns {ok, budget} (budget is null when both are empty)
+function readBudgetFields(idp){
+  const d = parseBudgetNumber(document.getElementById(idp + '-bdays').value);
+  const e = parseBudgetNumber(document.getElementById(idp + '-beuro').value);
+  if(Number.isNaN(d) || Number.isNaN(e)){ toast('Budget must be a positive number', 'error'); return { ok: false }; }
+  return { ok: true, budget: (d == null && e == null) ? null : { days: d, euro: e } };
+}
+function budgetStripHtml(proj){
+  const b = proj && proj.budget;
+  const isAdmin = currentUser && currentUser.role === 'admin';
+  const has = b && (b.days != null || b.euro != null);
+  if(!has) return isAdmin ? `<div class="dash-budget is-empty"><span class="dash-links-label">Budget</span><button class="ql-add" onclick="openEditProjectModal(${proj.id})">${ICONS.plus}<span>Add budget</span></button></div>` : '';
+  const parts = [];
+  if(b.days != null) parts.push(`<div class="db-fig"><b>${fmtBudgetDays(b.days)}</b><span>days</span><small>${fmtBudgetDays(b.days * BUDGET_HOURS_PER_DAY)} h</small></div>`);
+  if(b.euro != null) parts.push(`<div class="db-fig"><b>${fmtEuro(b.euro, b.euro % 1 !== 0)}</b><span>available</span></div>`);
+  if(b.days > 0 && b.euro != null) parts.push(`<div class="db-fig is-muted"><b>${fmtEuro(b.euro / b.days, false)}</b><span>per day on average</span></div>`);
+  return `<div class="dash-budget"><span class="dash-links-label">Budget</span>${parts.join('')}${isAdmin ? `<button class="ql-add" onclick="openEditProjectModal(${proj.id})" title="Change the budget"><span>Edit</span></button>` : ''}</div>`;
+}
 function openEditProjectModal(id){
   if(currentUser.role !== 'admin') return;
   const proj = state.projects.find(p => p.id === id);
@@ -11925,6 +12051,7 @@ function openEditProjectModal(id){
         <div class="form-row">
           <div class="form-group"><label>Description</label><input id="ep-desc" value="${escHtml(proj.desc||'')}"/></div>
         </div>
+        ${budgetFields(proj.budget, 'ep')}
         <div class="form-group" style="margin-bottom:12px">
           <label>Color</label>
           <div class="color-options" id="ep-colors">
@@ -11962,7 +12089,9 @@ function saveEditProject(id){
   if(!name){ toast('Name is required', 'error'); return; }
   const proj = state.projects.find(p => p.id === id);
   if(!proj) return;
+  const bud = readBudgetFields('ep'); if(!bud.ok) return;
   const o = document.getElementById('editProjectOverlay');
+  proj.budget = bud.budget;
   proj.name = name;
   proj.code = (document.getElementById('ep-code').value.trim() || name.substring(0,3)).toUpperCase();
   proj.desc = document.getElementById('ep-desc').value.trim();
@@ -11999,8 +12128,10 @@ function confirmDeleteProject(id){
 function saveNewProject(){
   const name = document.getElementById('np-name').value.trim();
   if(!name){ toast('Customer name required', 'error'); return; }
+  const bud = readBudgetFields('np'); if(!bud.ok) return;
   const o = document.getElementById('newProjectOverlay');
   const p = {
+    budget: bud.budget,
     id: uid(),
     name,
     code: (document.getElementById('np-code').value.trim() || name.substring(0,3)).toUpperCase(),
@@ -12009,6 +12140,7 @@ function saveNewProject(){
     phase: document.getElementById('np-phase').value,
     color: o.dataset.selColor || '#0B7F73',
     created: new Date().toISOString(),
+    members: [...new Set([currentUser.name, (ownerUser() || {}).name].filter(Boolean))],
   };
   state.projects.push(p);
   state.activeProject = p.id;
