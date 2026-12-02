@@ -1,195 +1,147 @@
-# Integration Tracker
+# PMT — Project Management Tool
 
-**Integration Dev Portal** — A lightweight web application for managing SAP integration development projects with distributed teams.
+A single-file project management app for consulting teams. Plan **tasks** with **subtasks** underneath, follow them in a list, Gantt, board and timeline, manage budgets and team access, and move data in and out with Excel.
 
-Built as a single HTML file with zero build tools, zero dependencies on npm/node, and zero server-side code. Deploy anywhere that serves static files.
+Everything lives in one file, `index.html`. It is hosted on GitHub Pages and keeps its data in Firebase Firestore. There is no build step.
 
-URL: https://cedricbaertdelaware.github.io/integration-tracker
-
----
-
-## What it does
-
-Tracks the full lifecycle of integration interface development across multiple customer projects:
-
-- **Interfaces** — Register, track status (spec → dev → review → done), assign architects and developers
-- **Time Logging** — Log hours per person per interface per phase, with role-based visibility
-- **Open Points** — Track decisions, blockers, and questions with priority, owner, and due dates
-- **Validation Checklists** — Configurable per-interface sign-off checklist (customizable by admin)
-- **dIF Templates** — Library of delaware Integration Framework templates (TF000–TF009.2)
-- **User Management** — Role-based access control with admin, architect, developer, and viewer roles
-- **Multi-project** — Switch between customer projects instantly; all data scoped per project
+- Live app: https://cedricbaertdelaware.github.io/integration-tracker/
+- The tool is not tied to SAP. The project phases follow the SAP Activate names (Discover, Prepare, Explore, Realize, Deploy, Run), which you can ignore for other kinds of projects.
 
 ---
 
-## Features
+## Contents
 
-### Core
-- Multi-project support with color-coded sidebar
-- Role-based access control (Admin / Architect / Developer / Viewer / Custom)
-- Granular per-view read/write permissions
-- SHA-256 password hashing (never stored in plain text)
-- Access request workflow (request → admin approval → account creation)
-
-### Data Management
-- Import interfaces, time logs, and open points from CSV/Excel (.xlsx/.xls)
-- Export time logs to CSV (with active filters applied)
-- Export full project summary report (CSV with all interfaces, hours, open points)
-- Downloadable import templates with example data and valid value references
-- Bulk select + delete on interfaces and time logs (with undo)
-
-### UX
-- Collapsible sidebar (icon-only mode for mobile)
-- Mobile responsive layout
-- Column-header sorting (click to cycle: none → ascending → descending)
-- Filter bars on all tabs (status, priority, person, phase, interface, text search)
-- @mention users in any description field (type `@` in rich text editors)
-- User autocomplete on Owner, Spec Author, and Developer fields
-- Rich text editor with bold, italic, lists, color highlights, and highlight removal
-- Drag-and-drop interface reordering
-- Toast notifications for all save/delete/approve actions
-- Custom confirm dialogs (no browser popups)
-- Animated dashboard counters and hours-per-person bar chart
-- 5-second undo on all delete actions
-- Global search across all projects (interfaces, open points, time entries)
-- Session timeout after 1 hour of inactivity
-- Loading bar during Firebase operations
-- Smooth view transitions and modal animations
-
-### Persistence
-- **Online mode**: Firebase Firestore with real-time sync across all users/devices
-- **Offline fallback**: Automatic localStorage fallback when Firebase is unavailable
-- Dual-write: every save goes to both Firebase and localStorage for resilience
+1. [Concepts](#concepts)
+2. [Pages](#pages)
+3. [Working with tasks and subtasks](#working-with-tasks-and-subtasks)
+4. [Budgets](#budgets)
+5. [Team, roles and project access](#team-roles-and-project-access)
+6. [My schedule](#my-schedule)
+7. [Excel export and import](#excel-export-and-import)
+8. [Look and feel](#look-and-feel)
+9. [Setup and deployment](#setup-and-deployment)
+10. [Data model](#data-model)
+11. [Security](#security)
+12. [Troubleshooting](#troubleshooting)
+13. [Known limitations](#known-limitations)
 
 ---
 
-## Tech Stack
+## Concepts
 
-| Layer | Technology |
-|-------|-----------|
-| Frontend | Vanilla HTML + CSS + JavaScript (single file) |
-| Database | Firebase Firestore (real-time sync) |
-| Fallback | localStorage |
-| Hosting | GitHub Pages |
-| Excel parsing | SheetJS (CDN) |
-| Fonts | IBM Plex Sans + IBM Plex Mono (Google Fonts) |
+| Term | Meaning |
+|---|---|
+| **Project** | A customer or engagement. Has a name, code, colour, links, members and phase dates. |
+| **Task** | One level of work inside a project (for example an interface, a deliverable or a work package). There is a single kind of task. It has an owner, optional source and target system, tags and a budget. |
+| **Subtask** | A piece of work under a task, with status, priority, assignee, dates, phase, type, links and attachments. A subtask can have nested subtasks. |
+| **Type** | Standard, Bug, CR or Cutover. |
+| **Phase** | The SAP Activate phase a subtask belongs to. |
 
-No build step. No framework. No bundler. No npm.
-
----
-
-## Deployment
-
-### GitHub Pages (current)
-
-1. Create a repository on GitHub
-2. Upload `sap-integration-tracker.html` to the repo
-3. Go to **Settings → Pages → Source: main branch**
-4. Access at `https://{username}.github.io/{repo}/sap-integration-tracker.html`
-
-### Any static hosting
-
-The file is fully self-contained. Upload it to any web server, S3 bucket, Azure Blob Storage, or internal file share accessible via HTTP.
+Older data that distinguished "iFlows" from "work items" is not migrated or changed; the old marker is simply ignored.
 
 ---
 
-## Firebase Setup
+## Pages
 
-The app uses Firebase Firestore for persistent, shared data. The Firebase project is already configured in the source code.
+| Page | What it is for |
+|---|---|
+| **Dashboard** | Completion percentage and key figures, project links, total budget, who is in today, and progress per phase. |
+| **Tasks** | Four views of the same data: **List**, **Gantt**, **Board** and **Timeline**. |
+| **Today** | Your open subtasks as cards, grouped into overdue, today, this week, later and no date. |
+| **My schedule** | How many days you work for which customer, per month. |
+| **Architecture** | Upload and view draw.io diagrams per project. |
+| **Team** | Admins manage users, roles, page permissions and project access. |
 
-**Project**: `integration-tracker-90e23`
-**Firestore document**: `appdata/main` (single document holds all state)
+### Task views
 
-To use your own Firebase project:
-1. Create a Firebase project at [console.firebase.google.com](https://console.firebase.google.com)
-2. Enable Firestore in the project
-3. Replace the `firebaseConfig` object in the HTML file with your project's config
-4. Update Firestore security rules as needed
+- **List**: tasks as groups with their subtasks. Group by task, phase, status, assignee or date. Drag subtasks to reorder, or onto another task to move them.
+- **Gantt**: planning with dependencies. Edit start date, end date and assignee in place. Zoom by day, week or month; collapse and expand phases.
+- **Board**: columns by status or by phase. Drag cards between columns.
+- **Timeline**: swimlanes per phase.
 
----
+### Filters (List and Board)
 
-## User Roles
-
-| Role | Dashboard | Interfaces | Time Log | Open Points | Validation | Templates | Users |
-|------|-----------|------------|----------|-------------|------------|-----------|-------|
-| **Admin** | R/W | R/W | R/W | R/W | R/W | R/W | R/W |
-| **Architect** | R/W | R/W | R/W | R/W | R/W | R | — |
-| **Developer** | R | R | R/W | R/W | R | — | — |
-| **Viewer** | R | R | R | R | R | — | — |
-| **Custom** | Configurable per view | | | | | | |
-
-Admin-only actions: delete project, delete interfaces/time/open points, manage users, edit validation checklist definition.
+- **Type**: Standard, Bug, CR, Cutover. Choose one or more.
+- **System**: the source or target system of the task.
+- Combine with "Assigned to me", "Overdue" and search. The type and system filters are shared between List and Board and reset when you reload the page.
 
 ---
 
-## Default Admin Account
+## Working with tasks and subtasks
 
-On first run, the app creates an admin account:
-
-- **Email**: `cedric.baert@delaware.pro`
-- **Password**: `***`
-
-Change this password after first login via Users → Edit.
-
----
-
-## Validation Checklist (Defaults)
-
-The admin-configurable validation checklist ships with these defaults:
-
-1. Specification finalized by Architect
-2. Spec reviewed by Functional / Customer
-3. Development complete
-4. Happy flow testing passed
-5. Error handling flow tested
-6. Error handling added (dead letter / alerts)
-7. Monitoring keys configured in dIF dashboard
-8. Performance / volume test OK
-9. Customer sign-off received
-10. Documentation added
-
-Admins can add, edit, remove, and reorder checks via the Validation tab.
+- **Create**: use **＋ Task** and **＋ Subtask** in the top bar.
+- **Open a subtask**: click it for the side panel (status, priority, dates, progress, links, attachments, comments with @mentions, activity). The expand button opens a full-page detail view.
+- **Move a subtask to another task**: drag it in the List (By task) onto a subtask or the header of another task, or change **Task** in the side panel. Nested subtasks move with it.
+- **Progress**: derived from status unless set by hand. 100% is reserved for Done, so reopening a finished subtask sets it back to 90%.
+- **Links**: add the web address of the document a subtask relates to (SharePoint, Teams, Confluence, ...). A link chip appears in the list.
+- **Cutover**: choosing this type fills the phase with Deploy when it is still empty. You can change it afterwards.
+- **Prerequisites**: a subtask can wait for another one in the same task; the Gantt warns when dates conflict.
 
 ---
 
-## Import Templates
+## Budgets
 
-Each importable entity has a downloadable CSV template:
+Budgets are set **per task**, in days (1 day = 8 hours) and in euro.
 
-| Entity | Template Columns |
-|--------|-----------------|
-| **Interfaces** | Interface ID, Interface Name, Source System, Target System, dIF Template, Status, Priority, Spec Author, Developer |
-| **Time Logs** | Date, Person, Role, Interface ID, Phase, Hours, Description |
-| **Open Points** | Interface ID, Priority, Description, Owner, Due Date |
+- Enter them in the **Edit task** / **New task** form.
+- A subtask of type **CR** has its own budget (days and euro), entered in the New subtask form or in the side panel. This is **added to the budget of its task**.
+- The task header in the List shows the total, with the CR part spelled out ("incl. 5 d · € 4.000 from 1 CR"). A CR row shows its own "+ 5 d · € 4.000" chip.
+- The task form shows a breakdown: task budget, each CR, total.
+- The Dashboard shows the total of all tasks and how much of that comes from CRs.
+- Numbers can be typed as `16000`, `16.000`, `7,5` or `€ 4.000`.
 
-Templates include example rows, valid value references, and the current project's interface list. Supports `.csv`, `.xlsx`, and `.xls` files.
-
----
-
-## File Structure
-
-```
-sap-integration-tracker.html    # The entire application (~3,300 lines)
-README.md                       # This file
-```
-
-That's it. One file.
+This tracks the **available** budget only; consumed budget is not calculated.
 
 ---
 
-## Browser Support
+## Team, roles and project access
 
-Tested on:
-- Chrome (latest)
-- Safari (latest)
-- Firefox (latest)
-- Mobile Safari (iOS)
-- Chrome Mobile (Android)
+Roles: admin, architect, developer, viewer and custom. Each user has read and write permissions per page (Dashboard, Tasks, Today, My schedule, Architecture, Team). Pages added after an account was created are filled in from the role when data loads; settings an admin made explicitly are never overwritten.
 
-Requires JavaScript enabled. Uses Web Crypto API for password hashing (supported in all modern browsers).
+**Project access** is set per user in **Team → Edit user → Project access**, or per project with the **Members** button on the Dashboard. Users only see the projects they have access to, and Today and notifications follow the same rule.
+
+- The person who creates a project gets access automatically.
+- **Cédric Baert (`cedric.baert@delaware.pro`) always has access to every project.** This cannot be removed in Team or in the project's Members list, and his email address cannot be changed.
+- The first time this feature loads, everybody keeps access to every existing project. Restrict from there.
+- Access is stored by user name; renaming a user keeps their access.
 
 ---
 
-## License
+## My schedule
 
-Internal tool — delaware consulting. Not for external distribution.
+For each month, fill in how many days you work for each customer. Half days are fine.
+
+- Month navigation, "Copy previous month" and "Clear this month".
+- Shows days filled in against the working days of the month (Monday to Friday; public holidays are not subtracted).
+- Charts: **Days per customer** for the month in view, and **Month by month**, a stacked chart for six months where the grey column behind each month is its working days. Click a month to open it.
+- Data is saved per user. The customer list is shared.
+
+---
+
+## Excel export and import
+
+Both use ExcelJS, loaded from a CDN the first time it is needed (an internet connection is required once per session).
+
+### Export
+
+The **Export** button (List, Gantt, Board, Timeline) downloads the whole project, regardless of filters:
+
+| Sheet | Contents |
+|---|---|
+| Overview | Counts per phase and status (formulas), planned dates, links to all sheets |
+| Tasks | One row per task with details, subtask counts, and budget columns (task, CR, total) |
+| One per phase | One row per subtask, 23 columns, nested subtasks under their parent |
+| No phase | Only present when subtasks without a phase exist |
+| Links & files | Every link and attachment name |
+| Comments | Every comment |
+| Activity log | Who changed what, and when |
+
+### Import
+
+The **Import** button guides you through three steps: download a template made for the project, fill it in, upload it. You get a preview of what will be created and of any row that needs fixing before anything is saved, and you can undo right after.
+
+- The template has a "Tasks" sheet and a "Subtasks" sheet with dropdowns for team members, phases, statuses, priorities, types and the project's tasks. Grey rows starting with `EXAMPLE:` are ignored.
+- Existing tasks and subtasks with the same name are skipped, so uploading a file twice creates no duplicates.
+- A subtask that points at an unknown task creates that task with just its name.
+- Subtasks of subtasks and budgets are not part of the import.
+- A Cutover row without a phase gets Deploy.
