@@ -33,7 +33,6 @@
   --danger:#BF4326;  --danger-soft:#F8DED4;
   --info:#3B4250;    --info-soft:#E4E6EA;
   --glass:rgba(255,255,255,.66); --glass-edge:rgba(255,255,255,.92);
-  --completed-task-bg:#E2E2E3; --completed-task-border:#CCCDD0;
   --chip-bg:rgba(23,24,26,.055); --track:rgba(23,24,26,.07);
   --glow-a:#FBE6C8; --glow-b:color-mix(in srgb, var(--brand) 11%, #E6ECE8); --glow-c:#F6E4D5;
   --sans:"Urbanist", "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
@@ -58,7 +57,6 @@
   --danger:#F28D70;  --danger-soft:rgba(238,123,90,.16);
   --info:#C2C6CF;    --info-soft:rgba(194,198,207,.13);
   --glass:rgba(255,255,255,.045); --glass-edge:rgba(255,255,255,.09);
-  --completed-task-bg:#292B30; --completed-task-border:#41444B;
   --chip-bg:rgba(255,255,255,.08); --track:rgba(255,255,255,.09);
   --glow-a:color-mix(in srgb, var(--brand) 26%, transparent); --glow-b:rgba(240,199,74,.05); --glow-c:rgba(200,80,45,.06);
   --shadow-sm:0 1px 2px rgba(0,0,0,.3);
@@ -3206,9 +3204,6 @@ label{font:600 13px var(--sans);letter-spacing:0;text-transform:none;color:var(-
 .group + .group{margin-top:12px;}
 .group-header{padding:15px 18px;gap:12px;}
 .group-header:hover{background:color-mix(in srgb, var(--surface) 55%, transparent);}
-.group.wi-all-done{background:var(--completed-task-bg);border-color:var(--completed-task-border);}
-.group.wi-all-done .group-header:hover{background:transparent;}
-.group.wi-all-done.open .group-header{border-bottom-color:var(--completed-task-border);}
 .gh-kind{font:700 12px var(--sans);letter-spacing:0;text-transform:none;padding:4px 11px;border-radius:999px;background:transparent;color:var(--text-muted);box-shadow:inset 0 0 0 1px var(--border-strong);}
 .gh-kind.kind-iface{background:var(--ink);color:var(--on-ink);box-shadow:none;}
 [data-theme="dark"] .gh-kind.kind-iface{color:var(--on-ink);}
@@ -4135,6 +4130,34 @@ label{font:600 13px var(--sans);letter-spacing:0;text-transform:none;color:var(-
   .gh-actions,.tc-actions,.ql-act-btn,.sm-del{opacity:1;}
 }
 
+
+/* ── done subtasks: clearly finished ── */
+.task-row.done{background:color-mix(in srgb,var(--forest) 9%,var(--surface));box-shadow:inset 3px 0 0 var(--forest);}
+.task-row.done:hover{background:color-mix(in srgb,var(--forest) 15%,var(--surface));}
+.task-row.done .tc-title-main{color:var(--text-dim);text-decoration-thickness:1.5px;text-decoration-color:var(--forest);}
+.task-row.done .tc-title-main::before{content:"✓";display:inline-flex;align-items:center;justify-content:center;width:16px;height:16px;margin-right:7px;border-radius:50%;background:var(--forest-solid);color:#fff;font-size:10px;font-weight:700;vertical-align:1px;text-decoration:none;}
+.task-row.done .tc-assignee,.task-row.done .tc-due,.task-row.done .tc-hours,.task-row.done .tc-prog{opacity:.6;}
+.task-row.done .tc-prog-fill{opacity:1;background:var(--forest-solid);}
+.gg-row.gg-done{background:color-mix(in srgb,var(--forest) 7%,transparent);}
+/* ── resizable detail panel (desktop) ── */
+.side-panel{container-type:inline-size;}
+.sp-resize{position:absolute;left:0;top:0;bottom:0;width:12px;cursor:ew-resize;z-index:20;touch-action:none;}
+.sp-resize::after{content:"";position:absolute;left:3px;top:50%;width:4px;height:48px;margin-top:-24px;border-radius:2px;background:var(--border-strong);opacity:0;transition:opacity .15s;}
+.sp-resize:hover::after,.side-panel.is-resizing .sp-resize::after{opacity:.9;background:var(--brand);}
+.side-panel.is-resizing{user-select:none;}
+.side-panel.is-resizing *{pointer-events:none;}
+.side-panel.is-resizing .sp-resize{pointer-events:auto;}
+@container (min-width:760px){
+  .sp-props{grid-template-columns:130px 1fr;column-gap:18px;}
+  .sp-props input[type=date],.sp-props input[type=number]{max-width:260px;}
+}
+@media (max-width:720px){ .sp-resize{display:none;} }
+/* ── dashboard: clickable subtask count ── */
+button.avail-count-link{border:0;font-family:inherit;cursor:pointer;transition:transform .12s,box-shadow .12s,filter .12s;}
+button.avail-count-link:hover:not(:disabled){transform:translateY(-1px);box-shadow:0 2px 8px rgba(0,0,0,.14);filter:brightness(.97);}
+button.avail-count-link:disabled{cursor:default;}
+.assignee-chip{display:inline-flex;align-items:center;gap:6px;}
+.assignee-chip .x{font-weight:700;opacity:.7;}
 </style>
 </head>
 <body data-theme="light">
@@ -5969,7 +5992,7 @@ function renderDashboard(){
               ${avatarEl(r.user.name, 36)}
               <div class="avail-today-name">${escHtml(r.user.name)}<small>${escHtml(r.user.role || '')}</small></div>
               <div class="avail-today-days">${r.avail.map((on, i) => `<span class="avail-mini-day ${on?'on':''} ${i===todayIdx?'today':''}">${dayLabels[i]}</span>`).join('')}</div>
-              <span class="avail-count ${peak ? 'is-peak' : ''}" title="Open subtasks assigned to ${escHtml(r.user.name)} in this project">${n} ${n === 1 ? 'subtask' : 'subtasks'}</span>
+              <button type="button" class="avail-count avail-count-link ${peak ? 'is-peak' : ''}" ${n?'':'disabled'} data-open-assignee="${escHtml(r.user.name)}" title="Show ${escHtml(r.user.name)}'s subtasks in the List view">${n} ${n === 1 ? 'subtask' : 'subtasks'}</button>
             </div>`;
           }).join('') : `<div class="card-empty">No users yet.</div>`}
         </div>
@@ -6041,7 +6064,7 @@ function wireTypeFilter(root, rerender){
     rerender();
   });
 }
-let tasksViewState = { groupBy:'workitem', kindFilter:null, mine:false, overdue:false, search:'', openGroups: new Set(), allCollapsed:true };
+let tasksViewState = { groupBy:'workitem', kindFilter:null, mine:false, overdue:false, assignee:'', search:'', openGroups: new Set(), allCollapsed:true };
 let ganttViewState = { zoom:'week', sideW:200, groupBy:'phase', collapsedGroups: new Set(), expandedSubGroups: new Set(), taskColW: 270, search:'' };
 let kanbanViewState = { columnBy:'status', search:'' };  // 'status' | 'phase'
 let commentSortOrder = 'newest';  // 'newest' | 'oldest' — for both side panel and full task view
@@ -6089,8 +6112,9 @@ function renderWorkView(opts){
         ${filters.allCollapsed ? ICONS.chevronsDown + '<span>Expand all</span>' : ICONS.chevronsUp + '<span>Collapse all</span>'}
       </button>
       <div class="vt-divider"></div>
-      <span class="chip-filter ${!filters.mine&&!filters.overdue?'active':''}" data-f="all">All · ${parents.length}</span>
+      <span class="chip-filter ${!filters.mine&&!filters.overdue&&!filters.assignee?'active':''}" data-f="all">All · ${parents.length}</span>
       <span class="chip-filter ${filters.mine?'active':''}" data-f="mine">Assigned to me · ${parents.filter(t=>t.assignee===currentUser.name).length}</span>
+      ${filters.assignee ? `<span class="chip-filter active assignee-chip" data-f="assignee" title="Click to clear this filter">${avatarEl(filters.assignee,16)}<span>${escHtml(filters.assignee)}</span><b class="x">×</b></span>` : ''}
       <span class="chip-filter ${filters.overdue?'active':''}" data-f="overdue">Overdue · ${parents.filter(t=>t.due && t.status!=='done' && daysUntil(t.due)<0).length}</span>
       ${typeFilterChips(parents)}
       ${systemFilterSelect()}
@@ -6136,8 +6160,9 @@ function renderWorkView(opts){
   content.querySelectorAll('.chip-filter[data-f]').forEach(el => {
     el.onclick = () => {
       const f = el.dataset.f;
-      if(f === 'all'){ tasksViewState.mine = false; tasksViewState.overdue = false; tasksViewState.kindFilter = null; }
-      else if(f === 'mine'){ tasksViewState.mine = !tasksViewState.mine; tasksViewState.overdue = false; }
+      if(f === 'assignee'){ tasksViewState.assignee = ''; }
+      else if(f === 'all'){ tasksViewState.mine = false; tasksViewState.overdue = false; tasksViewState.assignee = ''; tasksViewState.kindFilter = null; }
+      else if(f === 'mine'){ tasksViewState.mine = !tasksViewState.mine; tasksViewState.overdue = false; tasksViewState.assignee = ''; }
       else if(f === 'overdue'){ tasksViewState.overdue = !tasksViewState.overdue; tasksViewState.mine = false; }
       else if(f === 'iface'){ tasksViewState.kindFilter = tasksViewState.kindFilter === 'interface' ? null : 'interface'; }
       else if(f === 'work'){  tasksViewState.kindFilter = tasksViewState.kindFilter === 'work'      ? null : 'work';     }
@@ -6157,6 +6182,7 @@ function taskFiltersApply(tasks, workItems){
   if(typeFilter.size) r = r.filter(t => typeFilter.has(t.type || 'task'));
   if(systemFilter) r = r.filter(t => taskHasSystem(t, systemFilter));
   if(f.mine) r = r.filter(t => t.assignee === currentUser.name);
+  if(f.assignee) r = r.filter(t => t.assignee === f.assignee);
   if(f.overdue) r = r.filter(t => t.due && t.status !== 'done' && daysUntil(t.due) < 0);
   if(f.kindFilter){
     const ids = workItems.filter(w => w.kind === f.kindFilter).map(w => w.id);
@@ -6192,7 +6218,7 @@ function renderTaskGroups(opts){
   }
 
   const g = tasksViewState.groupBy;
-  if(g === 'workitem')       container.innerHTML = groupByWorkItem(workItems, filteredParents, subs, parents);
+  if(g === 'workitem')       container.innerHTML = groupByWorkItem(workItems, filteredParents, subs);
   else if(g === 'phase')     container.innerHTML = groupByPhase(workItems, filteredParents, subs);
   else if(g === 'status')    container.innerHTML = groupByStatus(workItems, filteredParents, subs);
   else if(g === 'assignee')  container.innerHTML = groupByAssignee(workItems, filteredParents, subs);
@@ -6201,7 +6227,7 @@ function renderTaskGroups(opts){
   wireTaskGroupInteractions(workItems);
 }
 
-function groupByWorkItem(workItems, parents, subs, allParents){
+function groupByWorkItem(workItems, parents, subs){
   const sorted = workItems.slice().sort((a,b) => {
     const ao = typeof a.order === 'number' ? a.order : 999999;
     const bo = typeof b.order === 'number' ? b.order : 999999;
@@ -6211,8 +6237,7 @@ function groupByWorkItem(workItems, parents, subs, allParents){
   return sorted.map(wi => {
     const wTasks = sortByOrder(parents.filter(t => t.workItemId === wi.id));
     const isOpen = tasksViewState.openGroups.has('wi:'+wi.id) || (!tasksViewState.allCollapsed && wTasks.length > 0 && wTasks.length <= 8);
-    const allWorkItemTasks = allParents.filter(t => t.workItemId === wi.id);
-    return renderGroupHeader(wi, wTasks, subs, isOpen, 'wi:'+wi.id, allWorkItemTasks);
+    return renderGroupHeader(wi, wTasks, subs, isOpen, 'wi:'+wi.id);
   }).join('') || `<div class="empty-screen" style="padding:40px"><p>No tasks match your filters.</p></div>`;
 }
 
@@ -6321,10 +6346,10 @@ function wiIsOverdue(tasks){
   });
 }
 
-function renderGroupHeader(wi, wTasks, subs, isOpen, gid, allWorkItemTasks){
+function renderGroupHeader(wi, wTasks, subs, isOpen, gid){
   const doneCount = wTasks.filter(t => t.status === 'done').length;
   const pct = wTasks.length ? Math.round(doneCount/wTasks.length*100) : 0;
-  const statusChip = wiStatusChip(wi, allWorkItemTasks);
+  const statusChip = wiStatusChip(wi, wTasks);
   const kindBadge = '';
   const route = (wi.source || wi.target)
     ? `<div class="gh-route">${escHtml(wi.source||'?')}<span class="arrow">→</span>${escHtml(wi.target||'?')}</div>`
@@ -6336,8 +6361,8 @@ function renderGroupHeader(wi, wTasks, subs, isOpen, gid, allWorkItemTasks){
   const rowsHtml = wTasks.length
     ? wTasks.map(t => renderTaskRow(t, [wi], subs.filter(s => s.parentTaskId === t.id))).join('') + `<div class="add-task-row" data-add-for="${wi.id}">+ Add subtask</div>`
     : `<div class="group-body-empty">No subtasks yet — <span style="color:var(--accent);cursor:pointer" data-add-for="${wi.id}">add one</span>.</div>`;
-  const allDone = allWorkItemTasks.length > 0 && allWorkItemTasks.every(t => t.status === 'done');
-  return `<div class="group ${isOpen?'open':''} ${allDone?'wi-all-done':''}" data-gid="${gid}" data-wi="${wi.id}" draggable="true">
+  const _wiAllDone2 = wTasks.length > 0 && wTasks.every(t => t.status === 'done');
+  return `<div class="group ${isOpen?'open':''} ${_wiAllDone2?'wi-all-done':''}" data-gid="${gid}" data-wi="${wi.id}" draggable="true">
     <div class="group-header">
       <span class="gh-drag-handle" title="Drag to reorder">⋮⋮</span>
       <svg class="gh-caret" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m9 6 6 6-6 6"/></svg>
@@ -6773,6 +6798,24 @@ function openRowAssigneePopover(anchor, tid){
 let openPanelTaskId = null;
 let spDescEditing = false;
 
+function openTasksForAssignee(name){
+  const pid = state.activeProject;
+  tasksViewState.assignee = name;
+  tasksViewState.mine = false; tasksViewState.overdue = false; tasksViewState.kindFilter = null; tasksViewState.search = '';
+  tasksViewState.groupBy = 'workitem';
+  tasksViewState.allCollapsed = false;
+  tasksViewState.openGroups.clear();
+  state.workItems.filter(w => w.projectId === pid).forEach(w => {
+    if(state.tasks.some(t => t.workItemId === w.id && !t.parentTaskId && t.assignee === name)) tasksViewState.openGroups.add('wi:'+w.id);
+  });
+  typeFilter.clear(); systemFilter = '';
+  setView('tasks');
+}
+document.addEventListener('click', e => {
+  const b = e.target.closest && e.target.closest('[data-open-assignee]');
+  if(b){ e.stopPropagation(); openTasksForAssignee(b.dataset.openAssignee); }
+});
+
 function openPhaseInTasks(phaseKey){
   if(!phaseKey) return;
   // Switch to the Tasks view, group by phase, open just this phase
@@ -6807,6 +6850,13 @@ function closeSidePanel(){
   });
 }
 
+const SP_MIN_W = 480;
+function applySpWidth(sp){
+  if(window.innerWidth <= 720) return;
+  let w = 0;
+  try{ w = parseInt(localStorage.getItem('pmt.spw') || '0', 10) || 0; }catch(_){}
+  if(w > SP_MIN_W) sp.style.width = Math.min(w, window.innerWidth - 60) + 'px';
+}
 function renderSidePanel(){
   const task = state.tasks.find(t => t.id === openPanelTaskId);
   if(!task){ closeSidePanel(); return; }
@@ -7017,6 +7067,29 @@ function renderSidePanel(){
     </div>
   `;
   mainEl.appendChild(sp);
+  applySpWidth(sp);
+  const rz = document.createElement('div');
+  rz.className = 'sp-resize'; rz.title = 'Drag to resize · double-click to reset';
+  sp.appendChild(rz);
+  rz.ondblclick = () => { try{ localStorage.removeItem('pmt.spw'); }catch(_){} sp.style.width=''; };
+  rz.addEventListener('pointerdown', e => {
+    if(window.innerWidth <= 720) return;
+    e.preventDefault();
+    rz.setPointerCapture(e.pointerId);
+    sp.classList.add('is-resizing');
+    const move = ev => {
+      const right = sp.getBoundingClientRect().right;
+      const max = Math.min(1200, window.innerWidth - 60);
+      const w = Math.max(SP_MIN_W, Math.min(max, Math.round(right - ev.clientX)));
+      sp.style.width = w + 'px';
+    };
+    const up = () => {
+      rz.removeEventListener('pointermove', move); rz.removeEventListener('pointerup', up); rz.removeEventListener('pointercancel', up);
+      sp.classList.remove('is-resizing');
+      try{ localStorage.setItem('pmt.spw', String(Math.round(sp.getBoundingClientRect().width))); }catch(_){}
+    };
+    rz.addEventListener('pointermove', move); rz.addEventListener('pointerup', up); rz.addEventListener('pointercancel', up);
+  });
 
   sp.querySelectorAll('[data-open-wi]').forEach(el => {
     el.onclick = () => { openEditWorkItemModal(Number(el.dataset.openWi)); };
@@ -7958,7 +8031,8 @@ function saveNewTask(){
 // to auto-scroll the timeline so today is visible. Re-renders within the view
 // (toggle collapse, edit task, etc.) leave it false → no jump.
 let _ganttFreshMount = true;
-// Keeps the timeline offset when a search temporarily removes the chart.
+// Remembers horizontal scroll position across re-renders within the Gantt view.
+// Captured just before re-render in toggle handlers, then restored after rendering.
 let _ganttScrollLeft = null;
 // Mobile-friendly Gantt fallback: groups tasks by phase, shows them as touch-friendly cards.
 // Same data shape as the desktop gantt, but no horizontal timeline (which doesn't fit on phones).
@@ -8033,12 +8107,6 @@ let allTasks = state.tasks.filter(t => t.projectId === pid && !t.parentTaskId);
      <button class="btn btn-primary btn-sm" onclick="openNewTaskModal()" ${canWrite?'':'disabled style="opacity:.4"'}>＋ Subtask</button>`);
 
   const content = document.getElementById('content');
-  // Read the live offsets before replacing the grid, including when a filter hides it.
-  const previousGrid = content.querySelector('.gg-container');
-  const gridScrollTop = previousGrid?.scrollTop ?? 0;
-  if(previousGrid) _ganttScrollLeft = previousGrid.scrollLeft;
-  const contentScrollTop = (previousGrid || content.querySelector('.gm-wrap, .gantt-undated-row'))
-    ? content.scrollTop : 0;
   if(!allTasks.length){
     content.innerHTML = `<div class="empty-screen" style="padding:60px"><div class="empty-screen-icon">▭</div><h3>No subtasks yet</h3><p>Add a subtask with a date to see it here.</p></div>`;
     return;
@@ -8047,9 +8115,7 @@ let allTasks = state.tasks.filter(t => t.projectId === pid && !t.parentTaskId);
   // On phones the horizontal timeline is unusable. Render a simplified card list grouped
   // by phase instead. Same data, much friendlier touch UI.
   if(window.matchMedia && window.matchMedia('(max-width:720px)').matches){
-    renderGanttMobile(allTasks, workItems);
-    content.scrollTo({top: contentScrollTop, behavior: 'instant'});
-    return;
+    return renderGanttMobile(allTasks, workItems);
   }
 
   // Compute task bars (grid+gantt rows). undated = no start AND no end at all.
@@ -8070,8 +8136,7 @@ let allTasks = state.tasks.filter(t => t.projectId === pid && !t.parentTaskId);
     content.innerHTML = `
       <div class="empty-screen" style="padding:60px"><div class="empty-screen-icon">▭</div><h3>No dated subtasks</h3><p>Add a start or end date to a subtask to see it on the Gantt.</p></div>
       ${undated.length ? `<div style="padding:0 28px 28px"><h4 style="font-size:12px;color:var(--text-dim);text-transform:uppercase;letter-spacing:.08em;margin-bottom:10px">${undated.length} subtask${undated.length===1?'':'s'} without a date</h4>${undated.map(t => `<div class="gantt-undated-row" data-tid="${t.id}">${escHtml(t.title)}</div>`).join('')}</div>` : ''}`;
-    content.scrollTo({top: contentScrollTop, behavior: 'instant'});
-    content.onclick = e => {
+    document.getElementById('content').onclick = e => {
       const row = e.target.closest('.gantt-undated-row');
       if(row) openSidePanel(Number(row.dataset.tid));
     };
@@ -8617,15 +8682,23 @@ let allTasks = state.tasks.filter(t => t.projectId === pid && !t.parentTaskId);
     });
   }
 
-  // Restore before the next paint. Fresh entry still brings today's date into view.
-  let gridScrollLeft = _ganttScrollLeft ?? 0;
+  // Scroll behaviour:
+  //  - Fresh mount (just landed on the Gantt) → scroll so today is ~25% from the left
+  //  - Re-render within the view (toggle expand/collapse, edit, etc.) → restore the
+  //    user's previous horizontal scroll position so the timeline doesn't jump back to 0
   if(_ganttFreshMount && showToday){
-    const sideW = cont.querySelector('.gg-side')?.offsetWidth || 0;
-    const visible = cont.clientWidth - sideW;
-    gridScrollLeft = Math.max(0, todayX - visible * 0.25);
+    requestAnimationFrame(() => {
+      const sideW = cont.querySelector('.gg-side')?.offsetWidth || 0;
+      const visible = cont.clientWidth - sideW;
+      const target = Math.max(0, todayX - visible * 0.25);
+      cont.scrollLeft = target;
+      _ganttScrollLeft = target;
+    });
+  } else if(_ganttScrollLeft != null){
+    requestAnimationFrame(() => { cont.scrollLeft = _ganttScrollLeft; });
   }
-  cont.scrollTo({top: gridScrollTop, left: gridScrollLeft, behavior: 'instant'});
-  content.scrollTo({top: contentScrollTop, behavior: 'instant'});
+  // Track scroll changes so manual scrolling is preserved on subsequent renders
+  cont.addEventListener('scroll', () => { _ganttScrollLeft = cont.scrollLeft; }, { passive: true });
   _ganttFreshMount = false;
 
   // Toolbar
@@ -8657,7 +8730,7 @@ let allTasks = state.tasks.filter(t => t.projectId === pid && !t.parentTaskId);
     c.scrollLeft = Math.max(0, todayX - visible * 0.25);
   };
   const ganttSearchEl = document.getElementById('ganttSearch');
-  if(ganttSearchEl) ganttSearchEl.oninput = e => { ganttViewState.search = e.target.value; const pos = e.target.selectionStart; renderGantt(); const el = document.getElementById('ganttSearch'); if(el){ el.focus({preventScroll: true}); try{ el.setSelectionRange(pos, pos); }catch(_){} } };
+  if(ganttSearchEl) ganttSearchEl.oninput = e => { ganttViewState.search = e.target.value; const pos = e.target.selectionStart; renderGantt(); const el = document.getElementById('ganttSearch'); if(el){ el.focus(); try{ el.setSelectionRange(pos, pos); }catch(_){} } };
 
   // Phase collapse toggle (chevron in phase header)
   cont.querySelectorAll('.gg-collapse-btn[data-toggle]').forEach(btn => {
