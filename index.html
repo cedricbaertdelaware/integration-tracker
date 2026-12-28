@@ -633,6 +633,7 @@ label{font-size:12px;color:var(--text-muted);font-family:var(--mono);letter-spac
 .group.wi-all-done .group-header{opacity:.65;}
 .group.wi-all-done .group-header:hover{opacity:1;}
 .group.wi-all-done .gh-id{text-decoration:line-through;color:var(--text-dim);}
+.group.wi-all-done .gh-title{text-decoration:line-through;text-decoration-thickness:1.5px;text-decoration-color:var(--forest);color:var(--text-muted);}
 .gg-sub-label.wi-overdue{color:var(--danger);}
 .gg-group-label.wi-overdue{color:var(--danger);}
 .kb-iface-title.wi-overdue{color:var(--danger) !important;}
@@ -4158,6 +4159,9 @@ button.avail-count-link:hover:not(:disabled){transform:translateY(-1px);box-shad
 button.avail-count-link:disabled{cursor:default;}
 .assignee-chip{display:inline-flex;align-items:center;gap:6px;}
 .assignee-chip .x{font-weight:700;opacity:.7;}
+
+.gg-row.gg-done .gg-cell-title .gg-title,.gg-lbl-done{text-decoration:line-through;text-decoration-thickness:1.5px;text-decoration-color:var(--forest);}
+.gg-lbl-done{color:var(--text-muted);}
 </style>
 </head>
 <body data-theme="light">
@@ -7726,12 +7730,10 @@ function openWorkItemModal(opts){
     <div class="modal-overlay" id="wiOverlay">
       <div class="modal">
         <div class="modal-title">${editing?'Edit':'New'} task<button class="modal-close" onclick="closeWiModal()">×</button></div>
-        ${editing ? `<div class="form-row cols-2">
-          <div class="form-group"><label>Code</label><input id="wi-code" value="${escHtml(wi.code||'')}" readonly style="opacity:.7;cursor:not-allowed"/></div>
+        <div class="form-row cols-2">
+          <div class="form-group"><label>Package ID <span style="font-weight:500;color:var(--text-dim)">(CPI)</span></label><input id="wi-code" value="${escHtml(wi.code||'')}" placeholder="${editing?'':'e.g. the CPI package ID (empty = auto)'}" autocomplete="off" spellcheck="false"/></div>
           <div class="form-group"><label>Title<span class="req">*</span></label><input id="wi-title" value="${escHtml(wi.title||'')}" placeholder="Short descriptive title"/></div>
-        </div>` : `<div class="form-row">
-          <div class="form-group"><label>Title<span class="req">*</span></label><input id="wi-title" value="${escHtml(wi.title||'')}" placeholder="Short descriptive title"/></div>
-        </div>`}
+        </div>
         <div class="form-row cols-2">
           <div class="form-group"><label>Source system <span style="font-weight:500;color:var(--text-dim)">(optional)</span></label><input id="wi-source" value="${escHtml(wi.source||'')}" placeholder="SuccessFactors"/></div>
           <div class="form-group"><label>Target system <span style="font-weight:500;color:var(--text-dim)">(optional)</span></label><input id="wi-target" value="${escHtml(wi.target||'')}" placeholder="S/4HANA Cloud"/></div>
@@ -7811,12 +7813,12 @@ function saveWorkItem(editId){
   if(editId){
     const wi = state.workItems.find(w => w.id === editId);
     if(wi){
-      data.code = wi.code; // preserve existing code on edit
+      data.code = (document.getElementById('wi-code').value || '').trim() || wi.code; // package ID; empty keeps the existing code
       Object.assign(wi, data);
     }
   }else{
     data.kind = 'work';  // legacy field, no longer shown or used
-    data.code = generateWorkItemCode();
+    data.code = (document.getElementById('wi-code').value || '').trim() || generateWorkItemCode();
     data.id = uid();
     data.createdAt = new Date().toISOString();
     data.createdBy = currentUser.name;
@@ -8520,7 +8522,7 @@ let allTasks = state.tasks.filter(t => t.projectId === pid && !t.parentTaskId);
               </svg>
             </button>
             <span class="gg-group-dot" style="background:${g.color}"></span>
-            <span class="gg-group-label">${escHtml(g.label)}</span>
+            <span class="gg-group-label${(()=>{const _t=g.tasks||(g.subGroups||[]).flatMap(x=>x.tasks);return _t.length&&_t.every(b=>b.task.status==='done')?' gg-lbl-done':'';})()}">${escHtml(g.label)}</span>
             <span class="gg-group-meta">${g.tasks.length} subtask${g.tasks.length===1?'':'s'} · ${effDays}d</span>
             ${phaseAddBtn}
           </div>
@@ -8553,7 +8555,7 @@ let allTasks = state.tasks.filter(t => t.projectId === pid && !t.parentTaskId);
                   <path d="M3 2 L7 5 L3 8" stroke-linecap="round" stroke-linejoin="round"/>
                 </svg>
               </button>
-              <span class="gg-sub-label${sg.tasks.some(b=>{if(b.task.status==='done'||!b.task.due)return false;const _p=b.task.due.split('-');return new Date(Number(_p[0]),Number(_p[1])-1,Number(_p[2]))<(()=>{const _t=new Date();_t.setHours(0,0,0,0);return _t;})();})?' wi-overdue':''}">${escHtml(sg.label)}${sg.tasks.some(b=>{if(b.task.status==='done'||!b.task.due)return false;const _p=b.task.due.split('-');return new Date(Number(_p[0]),Number(_p[1])-1,Number(_p[2]))<(()=>{const _t=new Date();_t.setHours(0,0,0,0);return _t;})();})?' <span style="font-size:11px">⚠</span>':''}</span>
+              <span class="gg-sub-label${sg.tasks.length && sg.tasks.every(b=>b.task.status==='done') ? ' gg-lbl-done' : ''}${sg.tasks.some(b=>{if(b.task.status==='done'||!b.task.due)return false;const _p=b.task.due.split('-');return new Date(Number(_p[0]),Number(_p[1])-1,Number(_p[2]))<(()=>{const _t=new Date();_t.setHours(0,0,0,0);return _t;})();})?' wi-overdue':''}">${escHtml(sg.label)}${sg.tasks.some(b=>{if(b.task.status==='done'||!b.task.due)return false;const _p=b.task.due.split('-');return new Date(Number(_p[0]),Number(_p[1])-1,Number(_p[2]))<(()=>{const _t=new Date();_t.setHours(0,0,0,0);return _t;})();})?' <span style="font-size:11px">⚠</span>':''}</span>
               ${sg.workItem && (sg.workItem.source || sg.workItem.target)
                 ? `<span class="gg-sub-route" title="${escHtml(sg.workItem.source||'?')} → ${escHtml(sg.workItem.target||'?')}">${escHtml(sg.workItem.source||'?')}<span class="gg-sub-route-arrow">→</span>${escHtml(sg.workItem.target||'?')}</span>`
                 : ''}
@@ -8587,7 +8589,7 @@ let allTasks = state.tasks.filter(t => t.projectId === pid && !t.parentTaskId);
             </svg>
           </button>
           <span class="gg-group-dot" style="background:${g.color}"></span>
-          <span class="gg-group-label">${escHtml(g.label)}</span>
+          <span class="gg-group-label${(()=>{const _t=g.tasks||(g.subGroups||[]).flatMap(x=>x.tasks);return _t.length&&_t.every(b=>b.task.status==='done')?' gg-lbl-done':'';})()}">${escHtml(g.label)}</span>
           ${(g.workItem && (canWrite || g.workItem.owner)) ? `<button type="button" class="gg-person-btn gg-owner-btn${g.workItem.owner ? '' : ' is-empty'}" data-pop-owner="${g.workItem.id}" ${canWrite ? '' : 'disabled'} title="${g.workItem.owner ? 'Owner: ' + escHtml(g.workItem.owner) + (canWrite ? ' (click to change)' : '') : 'Choose an owner for this task'}" aria-label="${g.workItem.owner ? 'Owner: ' + escHtml(g.workItem.owner) : 'Choose an owner'}">${g.workItem.owner ? avatarEl(g.workItem.owner, 22) : GG_PERSON_ICON}</button>` : ''}
           <span class="gg-group-meta">${g.tasks.length} subtask${g.tasks.length===1?'':'s'} · ${effDays}d</span>
         </div>
